@@ -60,14 +60,22 @@ void UGunsmithKnockbackDamageFormat::DamageTarget(const FHitResult& InitialHit, 
 	if (PhysicsComponent)
 	{
 		// Applied on the damage frame so the authority pushes the body on the same frame as the client that predicted the hit
-		UGSChaosGameplayLibrary::AddImpulse_PhysicsThread(PhysicsComponent, HitVector.GetSafeNormal() * LaunchStrength, NAME_None, true, Frame);
+		const FVector Impulse = HitVector.GetSafeNormal() * LaunchStrength;
+		if (PhysicsComponent == DamageInfo.HitResult.GetComponent())
+		{
+			UGSChaosGameplayLibrary::AddImpulseToHit_PhysicsThread(DamageInfo.HitResult, Impulse, true, Frame);
+		}
+		else
+		{
+			UGSChaosGameplayLibrary::AddImpulse_PhysicsThread(PhysicsComponent, Impulse, NAME_None, true, Frame);
+		}
 
 		return;
 	}
 
-	AsyncTask(ENamedThreads::GameThread, [bUsesChaos, HitVector, LaunchStrength, MoverComponent]()
+	AsyncTask(ENamedThreads::GameThread, [bUsesChaos, HitVector, LaunchStrength, WeakMoverComponent = TWeakObjectPtr<UGSMoverComponent>(MoverComponent)]()
 	{
-		if (IsValid(MoverComponent))
+		if (UGSMoverComponent* StrongMoverComponent = WeakMoverComponent.Get())
 		{
 			if (bUsesChaos)
 			{
@@ -76,7 +84,7 @@ void UGunsmithKnockbackDamageFormat::DamageTarget(const FHitResult& InitialHit, 
 				ChaosVelocityEffect->bAdditiveVelocity = true;
 				ChaosVelocityEffect->ForceMovementMode = DefaultModeNames::Falling;
 
-				MoverComponent->QueueInstantMovementEffect(ChaosVelocityEffect);
+				StrongMoverComponent->QueueInstantMovementEffect(ChaosVelocityEffect);
 			}
 			else
 			{
@@ -86,7 +94,7 @@ void UGunsmithKnockbackDamageFormat::DamageTarget(const FHitResult& InitialHit, 
 				LaunchMove->bAdditiveVelocity = true;
 				LaunchMove->ForceMovementMode = DefaultModeNames::Falling;
 
-				MoverComponent->QueueInstantMovementEffect(LaunchMove);
+				StrongMoverComponent->QueueInstantMovementEffect(LaunchMove);
 			}
 		}
 	});
@@ -110,14 +118,7 @@ bool UGunsmithKnockbackDamageFormat::CanHitTarget_Implementation(AActor* Target,
 		return false;
 	}
 
-	bool bCanHitTarget = true;
-
-	if (TargetCheckDelegate.IsBound())
-	{
-		TargetCheckDelegate.Execute(bCanHitTarget, Target, DamageCauser);
-	}
-
-	return bCanHitTarget;
+	return PassesTargetCheck(Target, DamageCauser);
 }
 
 bool UGunsmithKnockbackDamageFormat::GetUsesChaos() const
