@@ -192,7 +192,10 @@ void UGSExecution_SpawnProjectileOnHit::OnProjectileHitTarget(int32 Frame, const
 		
 			UGSProjectileState* Projectile = WorldStateSubsystem->CreateProjectile(Instigator, CachedShootingComponent.Get(), EmitterCue, ProjectileToSpawn, FTransform(ProjectileDirection, SetupData.StartLocation));
 			// Make sure the new projectile doesn't hit the ground in the same place the last hit was recorded
-			Projectile->GetActiveFrameData().GetMutable<FGSProjectileFrameState>().ComponentHitLastFrame = Hit.GetComponent();
+			if (Projectile)
+			{
+				Projectile->GetActiveFrameData().GetMutable<FGSProjectileFrameState>().ComponentHitLastFrame = Hit.GetComponent();
+			}
 		}
 	}
 }
