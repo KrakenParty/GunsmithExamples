@@ -8,13 +8,15 @@
 
 static constexpr int32 GLowScalabilityLevel = 1;
 static constexpr int32 GHighScalabilityLevel = 3;
-static constexpr int32 GCurrentGunsmithSettingsVersion = 1;
+static constexpr int32 GCurrentGunsmithSettingsVersion = 3;
+static constexpr float GDefaultFrameRateLimit = 120.0f;
 
 void UGunsmithGameUserSettings::SetToDefaults()
 {
 	Super::SetToDefaults();
 	
 	SetOverallScalabilityLevel(GLowScalabilityLevel);
+	SetFrameRateLimit(GDefaultFrameRateLimit);
 	GunsmithSettingsVersion = GCurrentGunsmithSettingsVersion;
 }
 
@@ -24,7 +26,22 @@ void UGunsmithGameUserSettings::LoadSettings(bool bForceReload)
 	
 	if (GunsmithSettingsVersion < GCurrentGunsmithSettingsVersion)
 	{
-		SetOverallScalabilityLevel(GLowScalabilityLevel);
+		if (GunsmithSettingsVersion < 1)
+		{
+			SetOverallScalabilityLevel(GLowScalabilityLevel);
+		}
+		
+		if (GunsmithSettingsVersion < 2)
+		{
+			SetFrameRateLimit(GDefaultFrameRateLimit);
+		}
+		
+		// Low's resolution changed to 100%, so reapply it over the saved value
+		if (GunsmithSettingsVersion < 3 && GetGraphicsPreset() == EGunsmithGraphicsPreset::Low)
+		{
+			SetOverallScalabilityLevel(GLowScalabilityLevel);
+		}
+		
 		GunsmithSettingsVersion = GCurrentGunsmithSettingsVersion;
 		SaveSettings();
 	}
@@ -38,6 +55,14 @@ void UGunsmithGameUserSettings::ApplyNonResolutionSettings()
 	if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.MaxPixelsPerEdge")))
 	{
 		CVar->Set(ScalabilityQuality.ViewDistanceQuality < 2 ? 2.0f : 1.0f, ECVF_SetByGameSetting);
+	}
+	
+	// Displacement is baked into the PCG meshes, so runtime tessellation is only needed in the editor.
+	// Changing this recreates all render state, so only set it when it differs
+	IConsoleVariable* TessellationCVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.Tessellation"));
+	if (!GIsEditor && TessellationCVar && TessellationCVar->GetInt() != 0)
+	{
+		TessellationCVar->Set(0, ECVF_SetByGameSetting);
 	}
 }
 
@@ -54,7 +79,7 @@ void UGunsmithGameUserSettings::SetGraphicsPreset(EGunsmithGraphicsPreset Preset
 
 EGunsmithGraphicsPreset UGunsmithGameUserSettings::GetGraphicsPreset() const
 {
-	return GetOverallScalabilityLevel() == GHighScalabilityLevel ? EGunsmithGraphicsPreset::High : EGunsmithGraphicsPreset::Low;
+	return Scalability::GetQualityLevels().GetMinQualityLevel() >= GHighScalabilityLevel ? EGunsmithGraphicsPreset::High : EGunsmithGraphicsPreset::Low;
 }
 
 void UGunsmithGameUserSettings::ToggleGraphicsPreset()

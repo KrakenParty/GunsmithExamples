@@ -42,7 +42,7 @@ public:
 	void ToggleGraphicsPreset();
 	
 private:
-	// Settings saved by older builds predate the Low default, so they are reset to it once
+	// Settings saved by older builds predate the Low default and the frame rate cap, so those are applied once
 	UPROPERTY(Config)
 	int32 GunsmithSettingsVersion = 0;
 };
