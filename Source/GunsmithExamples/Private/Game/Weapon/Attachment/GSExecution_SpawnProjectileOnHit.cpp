@@ -53,7 +53,10 @@ void UGSExecution_SpawnProjectileOnHit::Apply_Implementation(UGSShootingComponen
 	{
 		if (AActor* Owner = ShootingComponent->GetOwner())
 		{
-			WorldStateSubsystem->RegisterProjectileCreatedDelegate(Owner).AddDynamic(this, &UGSExecution_SpawnProjectileOnHit::OnProjectileSpawned);
+			WorldStateSubsystem->RegisterProjectileCreatedDelegate(Owner, [this](FGSProjectileCreatedDelegate& Delegate)
+			{
+				Delegate.AddDynamic(this, &UGSExecution_SpawnProjectileOnHit::OnProjectileSpawned);
+			});
 		}
 	}
 }

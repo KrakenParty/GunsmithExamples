@@ -228,7 +228,10 @@ void AGunsmithMoverCharacter::BeginPlay()
 	if (UGSWorldStateSubsystem* WorldStateSubsystem = GetWorld()->GetSubsystem<UGSWorldStateSubsystem>())
 	{		
 #if !UE_BUILD_SHIPPING
-		WorldStateSubsystem->RegisterProjectileCreatedDelegate(this).AddDynamic(this, &AGunsmithMoverCharacter::OnProjectileCreated);
+		WorldStateSubsystem->RegisterProjectileCreatedDelegate(this, [this](FGSProjectileCreatedDelegate& Delegate)
+		{
+			Delegate.AddDynamic(this, &AGunsmithMoverCharacter::OnProjectileCreated);
+		});
 #endif
 	}
 
