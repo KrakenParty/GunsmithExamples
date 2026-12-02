@@ -74,6 +74,7 @@ public:
 	// IGSShootingInterface Begin
 	virtual UGSShootingComponent* GetShootingComponent_Implementation(const FGameplayTag Tag) const override;
 	virtual FName GetWeaponAttachmentSocketName_Implementation(const UGSWeaponDataAsset* WeaponDataAsset) const override;
+	virtual bool GetPresentationLookRotation_Implementation(FRotator& OutLookRotation) const override;
 	// IGSShootingInterface End
 	
 	UFUNCTION(BlueprintCallable, Category = "Gunsmith")

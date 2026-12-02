@@ -54,8 +54,8 @@ void AGunsmithShootingActor::ProduceShootingInput_Implementation(UGSShootingComp
 		FVector TargetLocation = TargetPawn->GetActorLocation();
 		TargetLocation.Z += TargetPawn->GetDefaultHalfHeight() / 2;
 
-		DefaultCameraInputs.CameraLocation = GetActorLocation();
-		DefaultCameraInputs.LookRotation = (TargetLocation - DefaultCameraInputs.CameraLocation).Rotation();
+		DefaultCameraInputs.LookRotation = FGSDefaultCameraInputs::QuantizeLookRotation((TargetLocation - GetActorLocation()).Rotation());
+		DefaultCameraInputs.SetPresentationFrame(TargetShootingComponent->GetPresentationFrame());
 	}
 }
 

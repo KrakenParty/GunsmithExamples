@@ -187,6 +187,7 @@ AGunsmithMoverCharacter::AGunsmithMoverCharacter(const FObjectInitializer& Objec
 	SpringArmComponent = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
 	SpringArmComponent->SetupAttachment(RootComponent);
 	SpringArmComponent->TargetArmLength = 200.0f;
+	SpringArmComponent->bUsePawnControlRotation = true;
 	
 	CameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	CameraComponent->SetupAttachment(SpringArmComponent);
@@ -223,6 +224,11 @@ void AGunsmithMoverCharacter::BeginPlay()
 	if (APlayerController* PC = Cast<APlayerController>(Controller))
 	{
 		SetupForPlayerController(PC);
+	}
+	
+	if (bPlaceCameraFromSimulation && (SpringArmComponent->bEnableCameraLag || SpringArmComponent->bEnableCameraRotationLag))
+	{
+		UE_LOG(LogGunsmith, Warning, TEXT("%s spring arm camera lag is ignored because the camera is placed from the simulation so that it matches where shots are aimed"), *GetName());
 	}
 	
 	if (UGSWorldStateSubsystem* WorldStateSubsystem = GetWorld()->GetSubsystem<UGSWorldStateSubsystem>())
@@ -352,6 +358,7 @@ void AGunsmithMoverCharacter::BeginShooting()
 {
 	bIsShootingInputDown = true;
 	bHasJustPressedShootingInput = true;
+	CacheTriggerView();
 }
 
 void AGunsmithMoverCharacter::EndShooting()
@@ -605,11 +612,6 @@ void AGunsmithMoverCharacter::OnProduceMoverInput(float DeltaMs, FMoverInputCmdC
 		return;
 	}
 
-	if (SpringArmComponent)
-	{
-		SpringArmComponent->bUsePawnControlRotation = true;
-	}
-
 	if (!UGSNetworkLibrary::IsServer(this))
 	{
 		CharacterInputs.ControlRotation = GetBaseAimRotation();
@@ -737,12 +739,6 @@ void AGunsmithMoverCharacter::OnProduceSharedShootingInput(float DeltaMs, FGSSho
 	}
 	
 	DefaultInputs.LookRotation = GetAuthoritativeAimRotation();
-
-	const APlayerController* PlayerController = GetController<APlayerController>();
-	if (PlayerController && PlayerController->PlayerCameraManager)
-	{
-		DefaultInputs.CameraLocation = PlayerController->PlayerCameraManager->GetCameraLocation();
-	}
 }
 
 FRotator AGunsmithMoverCharacter::ApplyRotation(const FRotator& InLookRotation, const FVector2D& LookInputs) const
@@ -822,6 +818,13 @@ void AGunsmithMoverCharacter::OnGrenadeStarted(const FInputActionValue& Value)
 {
 	bIsGrenadeInputDown = true;
 	bHasJustPressedGrenadeInput = true;
+	CacheTriggerView();
+}
+
+bool AGunsmithMoverCharacter::GetPresentationLookRotation_Implementation(FRotator& OutLookRotation) const
+{
+	OutLookRotation = GetAuthoritativeAimRotation();
+	return true;
 }
 
 void AGunsmithMoverCharacter::OnGrenadeReleased(const FInputActionValue& Value)
