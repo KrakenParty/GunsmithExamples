@@ -26,6 +26,7 @@ public:
 	virtual void SetToDefaults() override;
 	virtual void LoadSettings(bool bForceReload = false) override;
 	virtual void ApplyNonResolutionSettings() override;
+	virtual void ValidateSettings() override;
 	// UGameUserSettings End
 	
 	UFUNCTION(BlueprintPure, Category="Settings", meta=(DisplayName="Get Gunsmith Game User Settings"))
@@ -42,6 +43,8 @@ public:
 	void ToggleGraphicsPreset();
 	
 private:
+	void ApplyLowPreset();
+	
 	// Settings saved by older builds predate the Low default and the frame rate cap, so those are applied once
 	UPROPERTY(Config)
 	int32 GunsmithSettingsVersion = 0;

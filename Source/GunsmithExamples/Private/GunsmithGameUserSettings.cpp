@@ -28,7 +28,7 @@ void UGunsmithGameUserSettings::LoadSettings(bool bForceReload)
 	{
 		if (GunsmithSettingsVersion < 1)
 		{
-			SetOverallScalabilityLevel(GLowScalabilityLevel);
+			ApplyLowPreset();
 		}
 		
 		if (GunsmithSettingsVersion < 2)
@@ -39,7 +39,7 @@ void UGunsmithGameUserSettings::LoadSettings(bool bForceReload)
 		// Low's resolution changed to 100%, so reapply it over the saved value
 		if (GunsmithSettingsVersion < 3 && GetGraphicsPreset() == EGunsmithGraphicsPreset::Low)
 		{
-			SetOverallScalabilityLevel(GLowScalabilityLevel);
+			ApplyLowPreset();
 		}
 		
 		GunsmithSettingsVersion = GCurrentGunsmithSettingsVersion;
@@ -63,6 +63,31 @@ void UGunsmithGameUserSettings::ApplyNonResolutionSettings()
 	if (!GIsEditor && TessellationCVar && TessellationCVar->GetInt() != 0)
 	{
 		TessellationCVar->Set(0, ECVF_SetByGameSetting);
+	}
+}
+
+void UGunsmithGameUserSettings::ValidateSettings()
+{
+	// New users fail the engine's version check, which reloads ScalabilityQuality from the applied levels and drops the Low default
+	const bool bWasVersionValid = IsVersionValid();
+	
+	Super::ValidateSettings();
+	
+	if (!bWasVersionValid)
+	{
+		ApplyLowPreset();
+	}
+}
+
+void UGunsmithGameUserSettings::ApplyLowPreset()
+{
+	SetOverallScalabilityLevel(GLowScalabilityLevel);
+	
+	// SaveSettings and ValidateSettings read the applied levels rather than ScalabilityQuality, so apply it now.
+	// The editor's viewport uses these levels too, so leave them alone there
+	if (!GIsEditor)
+	{
+		Scalability::SetQualityLevels(ScalabilityQuality);
 	}
 }
 
