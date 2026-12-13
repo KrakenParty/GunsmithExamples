@@ -13,6 +13,7 @@
 #include "World/GSWorldStateSubsystem.h"
 #include "Game/GunsmithChaosApplyVelocityEffect.h"
 #include "GSChaosGameplayLibrary.h"
+#include "Runtime/Launch/Resources/Version.h"
 
 void UGunsmithKnockbackDamageFormat::DamageTarget(const FHitResult& InitialHit, const FVector& DamageLocation, AActor* HitActor,
                                                   const FGSRadialDamageDealt& DamageInfo, int32 Frame, AActor* Instigator, AController* InstigatingController,
@@ -77,25 +78,26 @@ void UGunsmithKnockbackDamageFormat::DamageTarget(const FHitResult& InitialHit, 
 	{
 		if (UGSMoverComponent* StrongMoverComponent = WeakMoverComponent.Get())
 		{
+			// Create a new impulse to be added to the Mover component
+			TSharedPtr<FApplyVelocityEffect> LaunchEffect;
 			if (bUsesChaos)
 			{
-				TSharedPtr<FGunsmithChaosApplyVelocityEffect> ChaosVelocityEffect = MakeShared<FGunsmithChaosApplyVelocityEffect>();
-				ChaosVelocityEffect->VelocityToApply = HitVector.GetSafeNormal() * LaunchStrength;
-				ChaosVelocityEffect->bAdditiveVelocity = true;
-				ChaosVelocityEffect->ForceMovementMode = DefaultModeNames::Falling;
-
-				StrongMoverComponent->QueueInstantMovementEffect(ChaosVelocityEffect);
+				LaunchEffect = MakeShared<FGunsmithChaosApplyVelocityEffect>();
 			}
 			else
 			{
-				// Create a new impulse to be added to the Mover component via Layered Move
-				TSharedPtr<FApplyVelocityEffect> LaunchMove = MakeShared<FApplyVelocityEffect>();
-				LaunchMove->VelocityToApply = HitVector.GetSafeNormal() * LaunchStrength;
-				LaunchMove->bAdditiveVelocity = true;
-				LaunchMove->ForceMovementMode = DefaultModeNames::Falling;
-
-				StrongMoverComponent->QueueInstantMovementEffect(LaunchMove);
+				LaunchEffect = MakeShared<FApplyVelocityEffect>();
 			}
+			
+			LaunchEffect->VelocityToApply = HitVector.GetSafeNormal() * LaunchStrength;
+			LaunchEffect->bAdditiveVelocity = true;
+			LaunchEffect->ForceMovementMode = DefaultModeNames::Falling;
+
+#if ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION >= 9
+			StrongMoverComponent->QueueInstantMovementEffect(FQueueInstantMovementEffectParams(LaunchEffect));
+#else
+			StrongMoverComponent->QueueInstantMovementEffect(LaunchEffect);
+#endif
 		}
 	});
 }
