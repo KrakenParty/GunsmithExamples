@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "GunsmithMoverCharacter.h"
 #include "Character/GSMoverComponent.h"
+#include "Debug/GSDeterminismLog.h"
 #include "DefaultMovementSet/InstantMovementEffects/BasicInstantMovementEffects.h"
 #include "World/GSWorldStateSubsystem.h"
 #include "Game/GunsmithChaosApplyVelocityEffect.h"
@@ -74,10 +75,17 @@ void UGunsmithKnockbackDamageFormat::DamageTarget(const FHitResult& InitialHit, 
 		return;
 	}
 
-	AsyncTask(ENamedThreads::GameThread, [bUsesChaos, HitVector, LaunchStrength, WeakMoverComponent = TWeakObjectPtr<UGSMoverComponent>(MoverComponent)]()
+	GS_LOG_DETERMINISM(1, HitActor, "CharLaunch", Frame, "Target=%s Velocity=%s From=%s", *GetNameSafe(HitActor), *FGSDeterminismLog::ToString(HitVector.GetSafeNormal() * LaunchStrength), *FGSDeterminismLog::ToString(DamageLocation));
+	
+	AsyncTask(ENamedThreads::GameThread, [bUsesChaos, HitVector, LaunchStrength, Frame, WeakMoverComponent = TWeakObjectPtr<UGSMoverComponent>(MoverComponent)]()
 	{
 		if (UGSMoverComponent* StrongMoverComponent = WeakMoverComponent.Get())
 		{
+			if (const UGSWorldStateSubsystem* WorldStateSubsystem = UWorld::GetSubsystem<UGSWorldStateSubsystem>(StrongMoverComponent->GetWorld()))
+			{
+				GS_LOG_DETERMINISM(1, StrongMoverComponent, "CharLaunchQueue", WorldStateSubsystem->GetCurrentSimulationFrameIndex().ServerFrame, "Target=%s Requested=%d", *GetNameSafe(StrongMoverComponent->GetOwner()), Frame);
+			}
+			
 			// Create a new impulse to be added to the Mover component
 			TSharedPtr<FApplyVelocityEffect> LaunchEffect;
 			if (bUsesChaos)
