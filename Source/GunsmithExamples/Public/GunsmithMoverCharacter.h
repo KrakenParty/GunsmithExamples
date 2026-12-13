@@ -15,6 +15,7 @@ class UGSMoverComponent;
 class UGSRollbackComponent;
 class USphereComponent;
 class UAnimMontage;
+class UGSAnimNotifyComponent;
 struct FInputActionValue;
 struct FGSProjectileFrameState;
 
@@ -75,6 +76,7 @@ public:
 	virtual UGSShootingComponent* GetShootingComponent_Implementation(const FGameplayTag Tag) const override;
 	virtual FName GetWeaponAttachmentSocketName_Implementation(const UGSWeaponDataAsset* WeaponDataAsset) const override;
 	virtual bool GetPresentationLookRotation_Implementation(FRotator& OutLookRotation) const override;
+	virtual void GetAnimNotifyMontages_Implementation(const UGSWeaponDataAsset* WeaponDataAsset, TArray<FGSAnimNotifyMontage>& OutMontages) override;
 	// IGSShootingInterface End
 	
 	UFUNCTION(BlueprintCallable, Category = "Gunsmith")
@@ -233,6 +235,10 @@ protected:
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Shooting")
 	TObjectPtr<UGSShootingComponent> GrenadeComponent = nullptr;
+	
+	// Calls the emitter event notifies in the montages from GetAnimNotifyMontages from the shooting simulations
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation")
+	TObjectPtr<UGSAnimNotifyComponent> AnimNotifyComponent = nullptr;
 
 	/*** Animation ***/
 

@@ -14,6 +14,7 @@
 #include "Netcode/GSRollbackComponent.h"
 #include "InputAction.h"
 #include "Weapon/GSShootingComponent.h"
+#include "Animation/GSAnimNotifyComponent.h"
 #include "World/GSWorldStateSubsystem.h"
 #include "TimerManager.h"
 #include "Animation/AnimInstance.h"
@@ -195,6 +196,7 @@ AGunsmithMoverCharacter::AGunsmithMoverCharacter(const FObjectInitializer& Objec
 	CameraComponent->bUsePawnControlRotation = true;
 	
 	GrenadeComponent = CreateDefaultSubobject<UGSShootingComponent>(GunsmithMoverCharacterNames::GrenadeComponentName);
+	AnimNotifyComponent = CreateDefaultSubobject<UGSAnimNotifyComponent>(TEXT("AnimNotifyComponent"));
 
 	SetReplicatingMovement(false);	// disable Actor-level movement replication, since our Mover component will handle it
 
@@ -566,6 +568,20 @@ UGSCharacterAnimationData* AGunsmithMoverCharacter::GetAnimDataForWeaponType_Imp
 	}
 
 	return nullptr;
+}
+
+void AGunsmithMoverCharacter::GetAnimNotifyMontages_Implementation(const UGSWeaponDataAsset* WeaponDataAsset, TArray<FGSAnimNotifyMontage>& OutMontages)
+{
+	// The grenade throw is the only montage with emitter event notifies. OnGrenadeEvent plays it
+	if (!WeaponDataAsset || WeaponDataAsset->WeaponType != TAG_Weapon_Type_Grenade)
+	{
+		return;
+	}
+	
+	if (const UGSCharacterAnimationData* AnimData = GetAnimDataForWeaponType(WeaponDataAsset))
+	{
+		OutMontages.Emplace(TAG_Animation_Weapon_Fire, AnimData->FireMontage);
+	}
 }
 
 FVector AGunsmithMoverCharacter::GetVelocity() const
