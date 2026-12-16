@@ -1,0 +1,143 @@
+// Copyright Kraken Party Limited. All Rights Reserved.
+
+#pragma once
+
+#include "Misc/EngineVersionComparison.h"
+
+#if UE_VERSION_NEWER_THAN_OR_EQUAL(5, 8, 0)
+
+#include "CoreMinimal.h"
+#include "Containers/Ticker.h"
+#include "GunsmithTestTypes.h"
+#include "Misc/OutputDevice.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Templates/SubclassOf.h"
+
+class AGameModeBase;
+class UInputAction;
+class ULocalPlayer;
+class UWorld;
+struct FGunsmithDeterminismOptions;
+
+class FGunsmithTestLogCapture : public FOutputDevice
+{
+public:
+	virtual void Serialize(const TCHAR* Message, ELogVerbosity::Type Verbosity, const FName& Category) override;
+	virtual bool CanBeUsedOnAnyThread() const override { return true; }
+	virtual bool CanBeUsedOnMultipleThreads() const override { return true; }
+	
+	void Reset();
+	TArray<FString> GetDeterminismLines() const;
+	int32 GetNumDeterminismLines() const;
+	void GetProblems(int32& OutWarnings, int32& OutErrors, TArray<FString>& OutProblems) const;
+
+private:
+	static constexpr int32 MaxProblems = 30;
+	
+	mutable FCriticalSection Lock;
+	TArray<FString> DeterminismLines;
+	TArray<FString> Problems;
+	int32 NumWarnings = 0;
+	int32 NumErrors = 0;
+};
+
+struct FGunsmithTestStartParams
+{
+	FString Map;
+	TSubclassOf<AGameModeBase> GameMode;
+	EPlayNetMode NetMode = PIE_ListenServer;
+	int32 NumPlayers = 2;
+	FString EmulationProfile;
+	int32 MinLatency = 0;
+	int32 MaxLatency = 0;
+	int32 PacketLoss = 0;
+	int32 DeterminismLogLevel = 1;
+	float WarmupSeconds = 2.0f;
+};
+
+enum class EGunsmithTestPhase : uint8
+{
+	Idle,
+	Starting,
+	WaitingForPlayers,
+	Running,
+	Stopping,
+	Finished
+};
+
+struct FGunsmithTestStepState
+{
+	FGunsmithTestInputStep Step;
+	TWeakObjectPtr<ULocalPlayer> LocalPlayer;
+	TWeakObjectPtr<const UInputAction> Action;
+	uint64 StartFrame = 0;
+	bool bStarted = false;
+	bool bFinished = false;
+};
+
+class FGunsmithTestSession
+{
+public:
+	static FGunsmithTestSession& Get();
+	static void Shutdown();
+	
+	~FGunsmithTestSession();
+	
+	bool Start(const FGunsmithTestStartParams& Params, FString& OutError);
+	bool RunScript(const TArray<FGunsmithTestInputStep>& InSteps, float InStopAfterSeconds, FString& OutError);
+	bool Stop(FString& OutError);
+	FGunsmithTestSessionStatus GetStatus() const;
+	FGunsmithDeterminismReport BuildReport(const FGunsmithDeterminismOptions& Options);
+
+private:
+	static constexpr double PlayerTimeoutSeconds = 60.0;
+	static constexpr uint64 NameRefreshInterval = 10;
+	
+	bool Tick(float DeltaTime);
+	void UpdateScript();
+	bool StartStep(FGunsmithTestStepState& State, FString& OutError);
+	void StopStep(FGunsmithTestStepState& State);
+	void StopAllSteps();
+	bool ArePlayersReady() const;
+	void RefreshActorNames();
+	void SetPhase(EGunsmithTestPhase NewPhase);
+	void Finish(const FString& Message);
+	void RestoreSettings();
+	void AddMessage(const FString& Message);
+	bool IsActive() const;
+	void OnPrePIEEnded(bool bIsSimulating);
+	void OnEndPIE(bool bIsSimulating);
+	
+	static TArray<UWorld*> GetPIEWorlds();
+	static UWorld* FindPIEWorld(int32 PIEInstance);
+	static UWorld* FindServerWorld();
+	static const UInputAction* FindInputAction(const UObject* Owner, const FString& Name);
+	static bool IsInputActionName(const FString& Name, const FString& PropertyName, const UObject* Asset);
+	static const TCHAR* GetPhaseName(EGunsmithTestPhase InPhase);
+	static FString GetNetModeName(const UWorld* World);
+	
+	static TUniquePtr<FGunsmithTestSession> Instance;
+	
+	FGunsmithTestLogCapture LogCapture;
+	FGunsmithTestStartParams StartParams;
+	EGunsmithTestPhase Phase = EGunsmithTestPhase::Idle;
+	TArray<FGunsmithTestStepState> Steps;
+	TArray<FString> Messages;
+	TMap<FString, TMap<FString, FString>> ActorNames;
+	TMap<FString, TSet<FString>> LocalActors;
+	FString LogDirectory;
+	FTSTicker::FDelegateHandle TickerHandle;
+	FDelegateHandle PrePIEEndedHandle;
+	FDelegateHandle EndPIEHandle;
+	double PhaseStartRealTime = 0.0;
+	double ReadyGameTime = -1.0;
+	double ScriptStartGameTime = -1.0;
+	float ScriptTime = 0.0f;
+	float StopAfterSeconds = 0.0f;
+	uint64 LastNameRefreshFrame = 0;
+	int32 PreviousLogLevel = 0;
+	bool bPreviousThrottle = true;
+	bool bSettingsChanged = false;
+};
+
+#endif

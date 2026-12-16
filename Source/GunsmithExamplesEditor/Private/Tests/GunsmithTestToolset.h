@@ -1,0 +1,94 @@
+// Copyright Kraken Party Limited. All Rights Reserved.
+
+#pragma once
+
+#include "Misc/EngineVersionComparison.h"
+
+#if UE_VERSION_NEWER_THAN_OR_EQUAL(5, 8, 0)
+
+#include "CoreMinimal.h"
+#include "GunsmithTestTypes.h"
+#include "Templates/SubclassOf.h"
+#include "ToolsetRegistry/ToolsetDefinition.h"
+#include "GunsmithTestToolset.generated.h"
+
+class AGameModeBase;
+
+/**
+ * Automated networked tests for the Gunsmith examples: start a multiplayer Play In Editor session with network emulation,
+ * play a scripted input sequence on each player and compare the server and client determinism logs. A test is
+ * StartTestSession, then RunInputScript with StopAfterSeconds, then GetTestSessionStatus until Phase is Finished, then
+ * GetDeterminismReport. Weapons can be equipped with GSPlayInEditorToolset.EquipWeapon while the session runs.
+ */
+UCLASS()
+class UGunsmithTestToolset : public UToolsetDefinition
+{
+	GENERATED_BODY()
+
+public:
+	/**
+	 * Starts a multiplayer Play In Editor session in this editor process and returns straight away. The session waits for
+	 * every player to have a pawn plus the warmup before it reports Running and starts the input script. Each player gets
+	 * a window, and the editor isn't throttled while unfocused until the session ends.
+	 * @param Map Optional map package to play instead of the open level, e.g. /Game/Maps/Tests/L_TestGym_HitResponse.
+	 * @param NetMode ListenServer, where instance 0 is the host and a player, DedicatedServer, where instance 0 is a server
+	 *   without a player and players start at instance 1, or Standalone.
+	 * @param NumPlayers Players with their own window, including a listen server host.
+	 * @param EmulationProfile Optional network emulation profile from the engine config, e.g. Average or Bad. Overrides the
+	 *   latency and loss values.
+	 * @param MinLatencyMs Lowest latency added to each client's incoming and outgoing packets, so the round trip is about double.
+	 * @param MaxLatencyMs Highest added latency. 0 with no packet loss turns emulation off.
+	 * @param PacketLossPercent Percentage of each client's packets dropped in each direction.
+	 * @param DeterminismLogLevel Gunsmith.Debug.DeterminismLog for the session: 1 logs events, 2 also logs every projectile
+	 *   and physics body each frame. The previous value comes back when the session ends.
+	 * @param WarmupSeconds Server game time to wait after every player has a pawn.
+	 * @param GameMode Optional game mode class or Blueprint to play with instead of the map's.
+	 * @return The session status.
+	 */
+	UFUNCTION(meta = (AICallable, AIAccessMode = "Write"), Category = "Gunsmith|Tests")
+	static FGunsmithTestSessionStatus StartTestSession(const FString& Map = TEXT(""), const FString& NetMode = TEXT("ListenServer"), int32 NumPlayers = 2, const FString& EmulationProfile = TEXT(""), int32 MinLatencyMs = 0, int32 MaxLatencyMs = 0, int32 PacketLossPercent = 0, int32 DeterminismLogLevel = 1, float WarmupSeconds = 2.0f, const FString& GameMode = TEXT(""));
+	
+	/**
+	 * Plays input on the session's players by injecting Enhanced Input actions into their local player, the same path as
+	 * real input. Replaces any script already playing. Given before the session is Running, it starts when it is.
+	 * @param Steps Each input to inject or console command to run, at a time in seconds from the start of the script.
+	 *   Don't overlap steps for the same action on the same instance.
+	 * @param StopAfterSeconds Script time at which the session stops itself, 0 to keep it running.
+	 * @return The session status.
+	 */
+	UFUNCTION(meta = (AICallable, AIAccessMode = "Write"), Category = "Gunsmith|Tests")
+	static FGunsmithTestSessionStatus RunInputScript(const TArray<FGunsmithTestInputStep>& Steps, float StopAfterSeconds = 0.0f);
+	
+	/**
+	 * Reads the test session: its phase, script progress, worlds with their PIE instance and simulation frame, and the
+	 * warnings and errors logged so far.
+	 * @return The session status.
+	 */
+	UFUNCTION(meta = (AICallable, AIAccessMode = "Read"), Category = "Gunsmith|Tests")
+	static FGunsmithTestSessionStatus GetTestSessionStatus();
+	
+	/**
+	 * Stops the session's Play In Editor. The phase is Stopping until PIE has shut down, then Finished.
+	 * @return The session status.
+	 */
+	UFUNCTION(meta = (AICallable, AIAccessMode = "Write"), Category = "Gunsmith|Tests")
+	static FGunsmithTestSessionStatus StopTestSession();
+	
+	/**
+	 * Compares the determinism log captured during the last session, while it runs or after it finished. Lines are matched
+	 * by stage, frame and identity fields such as ID, Owner and Target, then every other field must match exactly. Only
+	 * frames both the server and a client logged are compared. Also writes each world's log to LogDirectory.
+	 * @param MaxDivergences Most divergences to list, earliest first, mismatches before corrected predictions.
+	 * @param SkipStages Optional comma separated stages to leave out of the comparison as well as the role specific ones.
+	 * @param IgnoreFields Optional comma separated fields to leave out of the comparison as well as the local timeline ones.
+	 * @return Per client counts, stage counts, correction counts and the first divergences.
+	 */
+	UFUNCTION(meta = (AICallable, AIAccessMode = "Read"), Category = "Gunsmith|Tests")
+	static FGunsmithDeterminismReport GetDeterminismReport(int32 MaxDivergences = 20, const FString& SkipStages = TEXT(""), const FString& IgnoreFields = TEXT(""));
+
+private:
+	static void RaiseError(const FString& Message);
+	static TSubclassOf<AGameModeBase> LoadGameMode(const FString& Path);
+};
+
+#endif

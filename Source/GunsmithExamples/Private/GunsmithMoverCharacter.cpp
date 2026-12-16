@@ -41,6 +41,7 @@
 #include "UI/GunsmithHUD.h"
 #include "UI/GunsmithHUDWidget.h"
 #include "VisualLogger/VisualLogger.h"
+#include "EngineUtils.h"
 #include "Weapon/GSWeaponsSubsystem.h"
 #include "Weapon/GSWeaponTags.h"
 #include "Weapon/Emitter/GSWeaponEmitter.h"
@@ -135,6 +136,57 @@ static FAutoConsoleCommandWithWorldAndArgs FCmdGunsmithDebugMove
 			}
 #endif
 		}
+	})
+);
+
+static FAutoConsoleCommandWithWorldAndArgs FCmdGunsmithDebugLookAt
+(
+	TEXT("Gunsmith.Debug.LookAt"),
+	TEXT("Aims the local character at an actor, given by name or the start of its name, or at a world location given as X Y Z"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& InParams, const UWorld* InWorld)
+	{
+		if (InParams.Num() == 0 || !InWorld)
+		{
+			return;
+		}
+		
+#if !UE_BUILD_SHIPPING
+		APlayerController* PlayerController = UGameplayStatics::GetPlayerController(InWorld, 0);
+		AGunsmithMoverCharacter* MoverCharacter = PlayerController ? Cast<AGunsmithMoverCharacter>(PlayerController->GetPawn()) : nullptr;
+		if (!MoverCharacter)
+		{
+			return;
+		}
+		
+		if (InParams.Num() >= 3 && InParams[0].IsNumeric())
+		{
+			MoverCharacter->DebugLookAt(FVector(FCString::Atod(*InParams[0]), FCString::Atod(*InParams[1]), FCString::Atod(*InParams[2])));
+			return;
+		}
+		
+		const AActor* Target = nullptr;
+		for (TActorIterator<AActor> It(InWorld); It; ++It)
+		{
+			if (It->GetName() == InParams[0])
+			{
+				Target = *It;
+				break;
+			}
+			
+			if (!Target && It->GetName().StartsWith(InParams[0]))
+			{
+				Target = *It;
+			}
+		}
+		
+		if (!Target)
+		{
+			UE_LOG(LogGunsmith, Warning, TEXT("Gunsmith.Debug.LookAt found no actor named %s"), *InParams[0]);
+			return;
+		}
+		
+		MoverCharacter->DebugLookAt(Target->GetActorLocation());
+#endif
 	})
 );
 
@@ -994,6 +1046,17 @@ void AGunsmithMoverCharacter::EnableDebugMovement(int32 MoveType)
 	DebugMoveType = MoveType;
 
 	TimeSinceDebugJump = FMath::RandRange(0.0f, TimeBetweenDebugJump);
+}
+
+void AGunsmithMoverCharacter::DebugLookAt(const FVector& TargetLocation)
+{
+	const FVector ViewLocation = CameraComponent ? CameraComponent->GetComponentLocation() : GetActorLocation();
+	
+	LookRotation = (TargetLocation - ViewLocation).Rotation();
+	LookRotation.Pitch = FMath::Clamp(LookRotation.Pitch, InputConfig.InputPitchMin, InputConfig.InputPitchMax);
+	LookRotation.Roll = 0.0f;
+	
+	SetControlRotation(GetAuthoritativeAimRotation() + CurrentRecoilRotation);
 }
 
 void AGunsmithMoverCharacter::UpdateDebugMovement(float DeltaTime)

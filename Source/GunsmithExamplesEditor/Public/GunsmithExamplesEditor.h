@@ -8,9 +8,12 @@ class IAssetTypeActions;
 class FGunsmithExamplesEditorModule : public IModuleInterface
 {
 public:
-    virtual void StartupModule() override;
-    virtual void ShutdownModule() override;
+	virtual void StartupModule() override;
+	virtual void ShutdownModule() override;
 
 private:
-    TWeakPtr<IAssetTypeActions> LyraContextEffectsLibraryAssetAction;
+	void RegisterToolsets();
+	
+	TWeakPtr<IAssetTypeActions> LyraContextEffectsLibraryAssetAction;
+	FDelegateHandle PostEngineInitHandle;
 };

@@ -1,0 +1,58 @@
+---
+name: gunsmith-tests
+description: Run Gunsmith determinism tests in PIE through the GunsmithExamplesEditor MCP toolset and read the server vs client report.
+---
+
+# Gunsmith determinism tests
+
+Toolset: `GunsmithExamplesEditor.GunsmithTestToolset` (editor, UE 5.8+). The MCP server listens on port 8765.
+
+Launch the editor with the server running:
+
+```
+D:\Dev\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe "C:\Dev\Gunsmith\GunsmithExamples.uproject" -ExecCmds="ModelContextProtocol.StartServer 8765"
+```
+
+While PIE loads, calls can return "slow task". Retry them.
+
+## Workflow
+
+1. `StartTestSession` with `map`, `netMode` (`ListenServer`, `DedicatedServer`, `Standalone`), `numPlayers`, optional network emulation (`emulationProfile` or `minLatencyMs`/`maxLatencyMs`/`packetLossPercent`), `determinismLogLevel` (1 or 2) and `warmupSeconds`.
+2. `RunInputScript` with `steps` and `stopAfterSeconds`. It can be called right after the start: the script waits until every player has a pawn and the warmup has passed.
+   - Each step has `time`, `duration`, `instance`, and either `action` + `value` (an Enhanced Input action found on the pawn or controller: property name, asset name or `IA_` name) or `command` (a console command run in that world).
+3. Poll `GetTestSessionStatus` until `phase` is `Finished`. It also lists each world, its frame, its local pawn, and any warnings or errors logged.
+4. `GetDeterminismReport` with optional `maxDivergences`, `skipStages` and `ignoreFields` (comma lists; `Stage.Field` ignores a field in one stage only).
+
+## Instances
+
+PIE instance 0 is the server (the listen server's own player) and its log net is `Server`. Instance N is the client logged as `ClientN`. With a dedicated server, the clients start at instance 1.
+
+## Useful console commands for steps
+
+- `Gunsmith.Debug.LookAt <ActorName or name prefix | X Y Z>` aims that instance's local character. The aim goes through normal input, so the server sees it like a real player's.
+- `Gunsmith.Debug.MoveCharacter 1` moves the local character back and forth.
+- `Gunsmith.Debug.DeterminismLogPrecision <n>` sets the decimal places of logged vectors (default 3). The cvar is global to the editor process, so set it back afterwards. Raise it when a value sits on a rounding boundary.
+- Log level 2 adds an `OwnerPos` line per shooting component per frame (the shooter transform the shot starts from). Skip it with `skipStages` when it isn't needed.
+
+## Maps
+
+- `/Game/Maps/Tests/L_TestGym_Chaos`: async Chaos physics. Slots 0-3 (`IA_EquipWeaponSlot0..3`) hold `WD_Rifle_Chaos` (projectile), `WD_Shotgun` (volume emitter), `WD_BeamRifle` (beam emitter) and `WD_RocketLauncher`. `IA_Grenade` throws `WD_Grenade_Chaos` from the separate grenade component. Physics targets are `BP_Test_Chaos_Sphere_C` and the stack `BP_Test_Chaos_Cube_C_1..6`. Pawns spawn facing +Y, so aim with `LookAt` first.
+- `/Game/Maps/Tests/L_TestGym_HitResponse`: every player except player 0 auto-shoots player 0, and four `BP_ShootingActor` AI shooters also fire. Run `Gunsmith.Debug.MoveCharacter 1` on instance 0 to move player 0.
+
+## Reading the report
+
+- `bPassed` means every client compared events and none involving its own pawn diverged.
+- Each divergence is `bLocal` (it involves the client's own pawn, which it predicts) or remote (other actors, which the client only sees through replication). Local ones come first, then remote ones, then corrected predictions.
+- Kinds:
+  - `Mismatch`: the final client value differs.
+  - `FrameShift`: the same event happened on another frame. The `F` field gives both frames.
+  - `MissingOnClient` / `ExtraOnClient`: the event only happened on one side.
+  - `Corrected`: the client's first prediction differed and a resim fixed it.
+- Expected differences: on the server a `Trigger` line's `Interp` is an estimate until the client's frame override arrives, and the spawn uses the override. A `SimulatedPredicted` + `ForwardSimulate` projectile (the rocket) runs its hit effects everywhere except on the shooter.
+- Values are compared exactly. Don't add tolerances without asking the user.
+- Actor names are mapped to the same name on both sides: `Class@P<PlayerId>` for pawns, `Class@G<NetGUID>` for other replicated actors, and the class name for an actor that is the only one of its class in a world.
+- `logDirectory` (`Saved/Gunsmith/Tests/<timestamp>`) holds one log per net, sorted by frame, for grepping the lines around a divergence.
+
+## Live Coding
+
+`LiveCodingToolset.LiveCodingToolset.CompileLiveCoding` recompiles .cpp changes in the running editor. Header and UPROPERTY changes still need a close, build and relaunch.

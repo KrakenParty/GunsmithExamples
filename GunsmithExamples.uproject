@@ -52,6 +52,14 @@
 			"MarketplaceURL": "https://www.fab.com/listings/915f3703-792a-4156-a7a8-a01ee6bb798e"
 		},
 		{
+			"Name": "ModelContextProtocol",
+			"Enabled": true,
+			"Optional": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
 			"Name": "NetworkPrediction",
 			"Enabled": true
 		},

@@ -287,6 +287,8 @@ public:
 	
 	// Enables debug movement to move a character repeatedly left and right
 	void EnableDebugMovement(int32 MoveType);
+	
+	void DebugLookAt(const FVector& TargetLocation);
 
 private:
 	int32 MoveTypeToAddToDebugMove = 0;

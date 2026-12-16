@@ -1,0 +1,112 @@
+// Copyright Kraken Party Limited. All Rights Reserved.
+
+#include "GunsmithTestToolset.h"
+
+#if UE_VERSION_NEWER_THAN_OR_EQUAL(5, 8, 0)
+
+#include "GameFramework/GameModeBase.h"
+#include "GunsmithDeterminismAnalyzer.h"
+#include "GunsmithTestSession.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/PackageName.h"
+
+FGunsmithTestSessionStatus UGunsmithTestToolset::StartTestSession(const FString& Map, const FString& NetMode, int32 NumPlayers, const FString& EmulationProfile, int32 MinLatencyMs, int32 MaxLatencyMs, int32 PacketLossPercent, int32 DeterminismLogLevel, float WarmupSeconds, const FString& GameMode)
+{
+	FGunsmithTestStartParams Params;
+	Params.Map = Map.TrimStartAndEnd();
+	Params.NumPlayers = NumPlayers;
+	Params.EmulationProfile = EmulationProfile.TrimStartAndEnd();
+	Params.MinLatency = FMath::Max(MinLatencyMs, 0);
+	Params.MaxLatency = FMath::Max(MaxLatencyMs, 0);
+	Params.PacketLoss = FMath::Clamp(PacketLossPercent, 0, 100);
+	Params.DeterminismLogLevel = DeterminismLogLevel;
+	Params.WarmupSeconds = FMath::Max(WarmupSeconds, 0.0f);
+	
+	if (NetMode.Equals(TEXT("ListenServer"), ESearchCase::IgnoreCase))
+	{
+		Params.NetMode = PIE_ListenServer;
+	}
+	else if (NetMode.Equals(TEXT("DedicatedServer"), ESearchCase::IgnoreCase) || NetMode.Equals(TEXT("Client"), ESearchCase::IgnoreCase))
+	{
+		Params.NetMode = PIE_Client;
+	}
+	else if (NetMode.Equals(TEXT("Standalone"), ESearchCase::IgnoreCase))
+	{
+		Params.NetMode = PIE_Standalone;
+	}
+	else
+	{
+		RaiseError(FString::Printf(TEXT("Unknown net mode %s. Use ListenServer, DedicatedServer or Standalone"), *NetMode));
+		return FGunsmithTestSession::Get().GetStatus();
+	}
+	
+	if (!GameMode.TrimStartAndEnd().IsEmpty())
+	{
+		Params.GameMode = LoadGameMode(GameMode.TrimStartAndEnd());
+		if (!Params.GameMode)
+		{
+			RaiseError(FString::Printf(TEXT("Couldn't load the game mode %s"), *GameMode));
+			return FGunsmithTestSession::Get().GetStatus();
+		}
+	}
+	
+	FString Error;
+	if (!FGunsmithTestSession::Get().Start(Params, Error))
+	{
+		RaiseError(Error);
+	}
+	
+	return FGunsmithTestSession::Get().GetStatus();
+}
+
+FGunsmithTestSessionStatus UGunsmithTestToolset::RunInputScript(const TArray<FGunsmithTestInputStep>& Steps, float StopAfterSeconds)
+{
+	FString Error;
+	if (!FGunsmithTestSession::Get().RunScript(Steps, StopAfterSeconds, Error))
+	{
+		RaiseError(Error);
+	}
+	
+	return FGunsmithTestSession::Get().GetStatus();
+}
+
+FGunsmithTestSessionStatus UGunsmithTestToolset::GetTestSessionStatus()
+{
+	return FGunsmithTestSession::Get().GetStatus();
+}
+
+FGunsmithTestSessionStatus UGunsmithTestToolset::StopTestSession()
+{
+	FString Error;
+	if (!FGunsmithTestSession::Get().Stop(Error))
+	{
+		RaiseError(Error);
+	}
+	
+	return FGunsmithTestSession::Get().GetStatus();
+}
+
+FGunsmithDeterminismReport UGunsmithTestToolset::GetDeterminismReport(int32 MaxDivergences, const FString& SkipStages, const FString& IgnoreFields)
+{
+	return FGunsmithTestSession::Get().BuildReport(FGunsmithDeterminismAnalyzer::MakeOptions(MaxDivergences, SkipStages, IgnoreFields));
+}
+
+void UGunsmithTestToolset::RaiseError(const FString& Message)
+{
+	UKismetSystemLibrary::RaiseScriptError(Message);
+}
+
+TSubclassOf<AGameModeBase> UGunsmithTestToolset::LoadGameMode(const FString& Path)
+{
+	UClass* Class = LoadObject<UClass>(nullptr, *Path);
+	if (!Class)
+	{
+		// A Blueprint asset path names its generated class with a _C suffix
+		const FString PackagePath = FPackageName::ObjectPathToPackageName(Path);
+		Class = LoadObject<UClass>(nullptr, *FString::Printf(TEXT("%s.%s_C"), *PackagePath, *FPackageName::GetShortName(PackagePath)));
+	}
+	
+	return Class && Class->IsChildOf<AGameModeBase>() ? Class : nullptr;
+}
+
+#endif

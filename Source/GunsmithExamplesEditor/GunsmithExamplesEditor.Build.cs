@@ -24,8 +24,13 @@ public class GunsmithExamplesEditor : ModuleRules
                 "Gunsmith",
                 "GunsmithExamples",
                 "NetworkPrediction", 
-                "GunsmithEditor"
+                "GunsmithEditor",
+                "EnhancedInput"
             }
         );
+
+#if UE_5_8_OR_LATER
+        PrivateDependencyModuleNames.Add("ToolsetRegistry");
+#endif
     }
 }
