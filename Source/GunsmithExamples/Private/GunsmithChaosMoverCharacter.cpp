@@ -9,4 +9,7 @@ AGunsmithChaosMoverCharacter::AGunsmithChaosMoverCharacter(const FObjectInitiali
 {
 	SetReplicatingMovement(true);
 	SetPhysicsReplicationMode(EPhysicsReplicationMode::Resimulation);
+	
+	// The capsule is rounded to its replicated precision every physics step, and byte components would turn it in 1.4 degree steps
+	GetReplicatedMovement_Mutable().RotationQuantizationLevel = ERotatorQuantization::ShortComponents;
 }
