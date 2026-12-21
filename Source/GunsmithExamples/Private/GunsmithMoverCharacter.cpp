@@ -1011,15 +1011,18 @@ void AGunsmithMoverCharacter::OnDeath(UGSHealthComponent* AffectedHealthComponen
 
 		// Delay ragdoll before applying
 		FTimerHandle Handle;
-		GetWorld()->GetTimerManager().SetTimer(Handle, [this]()
+		GetWorld()->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this]()
 		{
+			// Mover resets its visual component to the capsule every frame, which fights the ragdoll
+			GetMoverComponent()->SetPrimaryVisualComponent(nullptr);
+
 			Mesh->SetCollisionProfileName(TEXT("Ragdoll"));
 			Mesh->SetAllBodiesBelowSimulatePhysics(RagdollImpulseBone, true);
 
 			const FVector Velocity = GetVelocity();
 			const FVector Impulse = Velocity + (Velocity.GetSafeNormal() * RagdollImpulseStrength);
 			Mesh->AddImpulse(Impulse, RagdollImpulseBone, true);
-		}, FMath::RandRange(0.1f, 0.6f), false);
+		}), FMath::RandRange(0.1f, 0.6f), false);
 	}
 
 	if (DeathTimeBeforeDestroy > 0.0f)
