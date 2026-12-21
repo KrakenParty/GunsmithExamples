@@ -64,6 +64,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "Iris",
+			"Enabled": true
+		},
+		{
 			"Name": "ModelViewViewModel",
 			"Enabled": true
 		},

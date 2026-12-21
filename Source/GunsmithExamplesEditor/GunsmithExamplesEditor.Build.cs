@@ -31,6 +31,7 @@ public class GunsmithExamplesEditor : ModuleRules
 
 #if UE_5_8_OR_LATER
         PrivateDependencyModuleNames.Add("ToolsetRegistry");
+        SetupIrisSupport(Target);
 #endif
     }
 }

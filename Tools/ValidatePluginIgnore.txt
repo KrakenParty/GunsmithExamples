@@ -13,3 +13,7 @@
 ^LoadErrors: Error: Collision Profile settings do not include an entry for the Water Body Collision profile
 # Engine EditorPerformance plugin inserts its status bar section before 'Compile' before the level editor has added it (seen in 5.7)
 ^LogToolMenus: Warning: Menu section not found: 'Compile' for insert: 'EditorPerf'
+# The engine's TextureGraph plugin logs this while its own classes initialise, before any project content is loaded (seen in 5.9)
+^LogTextureGraph: Warning: serialize Var v-1: NOT FOUND for None$
+# Engine config auto-starts the Unreal MCP server in 5.9, which always logs a EULA notice
+^LogModelContextProtocol: Warning: Data transmitted via this plugin to your connected LLM service is Licensed Technology under the UE EULA\.

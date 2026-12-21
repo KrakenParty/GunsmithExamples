@@ -22,6 +22,8 @@
 #include "InputAction.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "Net/Iris/ReplicationSystem/EngineReplicationBridge.h"
+#include "Net/Iris/ReplicationSystem/ReplicationSystemUtil.h"
 #include "PlayInEditorDataTypes.h"
 #include "World/GSWorldStateSubsystem.h"
 
@@ -529,6 +531,14 @@ void FGunsmithTestSession::RefreshActorNames()
 			if (Pawn && Pawn->GetPlayerState())
 			{
 				SharedName = FString::Printf(TEXT("%s@P%d"), *Actor->GetClass()->GetName(), Pawn->GetPlayerState()->GetPlayerId());
+			}
+			else if (const UEngineReplicationBridge* ReplicationBridge = UE::Net::FReplicationSystemUtil::GetActorReplicationBridge(Actor))
+			{
+				const UE::Net::FNetRefHandle RefHandle = ReplicationBridge->GetReplicatedRefHandle(Actor);
+				if (RefHandle.IsValid())
+				{
+					SharedName = FString::Printf(TEXT("%s@H%llu"), *Actor->GetClass()->GetName(), RefHandle.GetId());
+				}
 			}
 			else if (NetDriver && NetDriver->GuidCache.IsValid())
 			{

@@ -50,7 +50,7 @@ PIE instance 0 is the server (the listen server's own player) and its log net is
   - `Corrected`: the client's first prediction differed and a resim fixed it.
 - Expected differences: on the server a `Trigger` line's `Interp` is an estimate until the client's frame override arrives, and the spawn uses the override. A `SimulatedPredicted` + `ForwardSimulate` projectile (the rocket) runs its hit effects everywhere except on the shooter.
 - Values are compared exactly. Don't add tolerances without asking the user.
-- Actor names are mapped to the same name on both sides: `Class@P<PlayerId>` for pawns, `Class@G<NetGUID>` for other replicated actors, and the class name for an actor that is the only one of its class in a world.
+- Actor names are mapped to the same name on both sides: `Class@P<PlayerId>` for pawns, `Class@G<NetGUID>` for other replicated actors (`Class@H<NetRefHandle>` when Iris is on), and the class name for an actor that is the only one of its class in a world.
 - `logDirectory` (`Saved/Gunsmith/Tests/<timestamp>`) holds one log per net, sorted by frame, for grepping the lines around a divergence.
 
 ## Live Coding
