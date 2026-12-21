@@ -14,9 +14,9 @@ FGunsmithDeterminismOptions FGunsmithDeterminismAnalyzer::MakeOptions(int32 MaxD
 	Options.MaxDivergences = FMath::Max(MaxDivergences, 0);
 	
 	// Stages that only one side logs, or that describe how a side caught up rather than what it simulated
-	AddList(Options.SkippedStages, TEXT("OverrideSend,OverrideRecv,ServerOverride,CueQueue,CueDispatch,CueDispatchSim,CueResimSkip,Restore,RestoreSkip,")
+	AddList(Options.SkippedStages, TEXT("CueQueue,CueDispatch,CueDispatchSim,CueResimSkip,Restore,RestoreSkip,")
 		TEXT("RollbackFrame,RollbackQueue,RollbackStart,HitboxDrawn,HitboxRewind,ResimStart,ResimRequest,ResimBubble,ResimBounds,MassRestore,")
-		TEXT("RepBodyState,RepBodyContacts,RepBody,RestSnap,ImpulseDrop,ImpulseReplay,ImpulseQueue,Correction,CorrectionSent,CorrectionOk,")
+		TEXT("RepBodyState,RepBodyContacts,RepBody,RestSnap,ServerRest,ImpulseDrop,ImpulseReplay,ImpulseQueue,Correction,CorrectionSent,CorrectionOk,")
 		TEXT("CorrectionLost,CorrectionLate,CorrectionResim,LateCue,LateCueResim,LateCueMoved,LateCueNoResim,BodyRestore,ProjForwardSim,")
 		TEXT("DamageRestore,DamageSkip,DamageQueue,ReconcileInput,Reconcile,BackendOrder,CharLaunchQueue"));
 	AddList(Options.SkippedStages, ExtraSkippedStages);
@@ -27,11 +27,13 @@ FGunsmithDeterminismOptions FGunsmithDeterminismAnalyzer::MakeOptions(int32 MaxD
 		TEXT("LastExecuted,Recent,Reapplied,Queued,QueuedFrame,Solver,DisableSolver,LatestSolver,LatestReceived,Particle,Context,ProjLaunch.Start"));
 	AddList(Options.IgnoredFields, ExtraIgnoredFields);
 	
+	AddList(Options.HitEffectFields, TEXT("Applies,Impulses"));
+	AddList(Options.HitEffectStages, TEXT("RadialOverlap,RadialVictim,Impulse"));
 	AddList(Options.IdentityFields, TEXT("ID,Child,Segment,Emitter,Owner,Target,Comp,Actor,Event,Tag,Animation,Format"));
 	AddList(Options.ActorFields, TEXT("Owner,Causer,Target,Actor,HitActor"));
 	
 	AddList(Options.CorrectionStages, TEXT("Correction,CorrectionLost,CorrectionLate,CorrectionResim,LateCue,LateCueResim,LateCueMoved,LateCueNoResim,")
-		TEXT("Reconcile,ReconcileInput,ResimRequest,DamageRestore,DamageSkip,ImpulseDrop,RestSnap,BodyRestore,CueResimSkip"));
+		TEXT("Reconcile,ReconcileInput,ResimRequest,DamageRestore,DamageSkip,ImpulseDrop,RestSnap,ServerRest,BodyRestore,CueResimSkip"));
 	
 	return Options;
 }
@@ -253,8 +255,15 @@ FGunsmithDeterminismReport FGunsmithDeterminismAnalyzer::Compare(const TArray<FG
 			});
 		}
 		
+		const TSet<const FGunsmithDeterminismEntry*> ServerOnlyHitEffects = FindServerOnlyHitEffects(Entries, Options, ServerNet, Net);
 		for (const FGunsmithDeterminismEntry* ServerEntry : UnmatchedServer)
 		{
+			if (ServerOnlyHitEffects.Contains(ServerEntry))
+			{
+				Summary.ServerOnly++;
+				continue;
+			}
+			
 			FEntryList* ClientGroup = UnmatchedClient.Find(MakeKey(*ServerEntry, Options.IdentityFields, false));
 			if (!ClientGroup || ClientGroup->IsEmpty())
 			{
@@ -317,7 +326,7 @@ FGunsmithDeterminismReport FGunsmithDeterminismAnalyzer::Compare(const TArray<FG
 			Report.Summary += FString::Printf(TEXT(" (first F=%d)"), Summary.FirstLocalDivergenceFrame);
 		}
 		
-		Report.Summary += FString::Printf(TEXT(", %d remote divergences, %d corrected predictions"), Summary.RemoteDivergences, Summary.Corrected);
+		Report.Summary += FString::Printf(TEXT(", %d remote divergences, %d corrected predictions, %d server-only hit effects"), Summary.RemoteDivergences, Summary.Corrected, Summary.ServerOnly);
 	}
 	
 	if (!Nets.Contains(ServerNet) || Report.Clients.IsEmpty())
@@ -533,6 +542,43 @@ bool FGunsmithDeterminismAnalyzer::IsLocal(const FGunsmithDeterminismEntry& Entr
 	return false;
 }
 
+const FString* FGunsmithDeterminismAnalyzer::FindField(const FGunsmithDeterminismEntry& Entry, const FString& Key)
+{
+	const TPair<FString, FString>* Field = Entry.Fields.FindByPredicate([&Key](const TPair<FString, FString>& Candidate)
+	{
+		return Candidate.Key == Key;
+	});
+	
+	return Field ? &Field->Value : nullptr;
+}
+
+TSet<const FGunsmithDeterminismEntry*> FGunsmithDeterminismAnalyzer::FindServerOnlyHitEffects(const TArray<FGunsmithDeterminismEntry>& Entries, const FGunsmithDeterminismOptions& Options, const FString& ServerNet, const FString& Net)
+{
+	TSet<const FGunsmithDeterminismEntry*> HitEffects;
+	
+	// A projectile logs its hit effects between its ProjDamage line and the next projectile line
+	int32 HitEffectFrame = INDEX_NONE;
+	for (const FGunsmithDeterminismEntry& Entry : Entries)
+	{
+		if (Entry.Net != ServerNet)
+		{
+			continue;
+		}
+		
+		if (Entry.Stage.StartsWith(TEXT("Proj")))
+		{
+			const FString* ServerApplied = Entry.Stage == TEXT("ProjDamage") ? FindField(Entry, TEXT("ServerApplied")) : nullptr;
+			HitEffectFrame = ServerApplied && *ServerApplied == TEXT("1") && IsLocal(Entry, Options, Net) ? Entry.Frame : INDEX_NONE;
+		}
+		else if (HitEffectFrame != INDEX_NONE && Entry.Frame == HitEffectFrame && Options.HitEffectStages.Contains(Entry.Stage))
+		{
+			HitEffects.Add(&Entry);
+		}
+	}
+	
+	return HitEffects;
+}
+
 bool FGunsmithDeterminismAnalyzer::IsIgnoredField(const FGunsmithDeterminismEntry& Entry, const FString& Field, const FGunsmithDeterminismOptions& Options)
 {
 	return Options.IgnoredFields.Contains(Field) || Options.IdentityFields.Contains(Field) || Options.IgnoredFields.Contains(Entry.Stage + TEXT(".") + Field);
@@ -547,15 +593,8 @@ void FGunsmithDeterminismAnalyzer::CompareFields(const FGunsmithDeterminismEntry
 {
 	const FString Missing = TEXT("<missing>");
 	
-	auto FindValue = [](const FGunsmithDeterminismEntry& Entry, const FString& Key) -> const FString*
-	{
-		const TPair<FString, FString>* Field = Entry.Fields.FindByPredicate([&Key](const TPair<FString, FString>& Candidate)
-		{
-			return Candidate.Key == Key;
-		});
-		
-		return Field ? &Field->Value : nullptr;
-	};
+	const FString* ServerApplied = FindField(Client, TEXT("ServerApplied"));
+	const bool bShooterWaitsForServer = ServerApplied && *ServerApplied == TEXT("1") && IsLocal(Client, Options, Client.Net);
 	
 	for (const TPair<FString, FString>& Field : Server.Fields)
 	{
@@ -564,7 +603,12 @@ void FGunsmithDeterminismAnalyzer::CompareFields(const FGunsmithDeterminismEntry
 			continue;
 		}
 		
-		const FString* ClientValue = FindValue(Client, Field.Key);
+		const FString* ClientValue = FindField(Client, Field.Key);
+		if (ClientValue && *ClientValue == TEXT("0") && bShooterWaitsForServer && Options.HitEffectFields.Contains(Field.Key))
+		{
+			continue;
+		}
+		
 		if (!ClientValue || !ClientValue->Equals(Field.Value, ESearchCase::CaseSensitive))
 		{
 			FGunsmithDeterminismFieldDiff& Diff = OutDiffs.AddDefaulted_GetRef();
@@ -576,7 +620,7 @@ void FGunsmithDeterminismAnalyzer::CompareFields(const FGunsmithDeterminismEntry
 	
 	for (const TPair<FString, FString>& Field : Client.Fields)
 	{
-		if (!IsIgnoredField(Client, Field.Key, Options) && !FindValue(Server, Field.Key))
+		if (!IsIgnoredField(Client, Field.Key, Options) && !FindField(Server, Field.Key))
 		{
 			FGunsmithDeterminismFieldDiff& Diff = OutDiffs.AddDefaulted_GetRef();
 			Diff.Field = Field.Key;

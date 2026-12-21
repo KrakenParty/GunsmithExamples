@@ -20,7 +20,7 @@ While PIE loads, calls can return "slow task". Retry them.
 1. `StartTestSession` with `map`, `netMode` (`ListenServer`, `DedicatedServer`, `Standalone`), `numPlayers`, optional network emulation (`emulationProfile` or `minLatencyMs`/`maxLatencyMs`/`packetLossPercent`), `determinismLogLevel` (1 or 2) and `warmupSeconds`.
 2. `RunInputScript` with `steps` and `stopAfterSeconds`. It can be called right after the start: the script waits until every player has a pawn and the warmup has passed.
    - Each step has `time`, `duration`, `instance`, and either `action` + `value` (an Enhanced Input action found on the pawn or controller: property name, asset name or `IA_` name) or `command` (a console command run in that world).
-3. Poll `GetTestSessionStatus` until `phase` is `Finished`. It also lists each world, its frame, its local pawn, and any warnings or errors logged.
+3. Poll `GetTestSessionStatus` until `phase` is `Finished`. After `stopAfterSeconds` the session releases every input and waits until there have been no active projectiles for 0.5 seconds, as some apply damage or impulses when they're destroyed. It gives up after 10 seconds and adds a message to the status. It also lists each world, its frame, its local pawn, and any warnings or errors logged.
 4. `GetDeterminismReport` with optional `maxDivergences`, `skipStages` and `ignoreFields` (comma lists; `Stage.Field` ignores a field in one stage only).
 
 ## Instances
@@ -48,7 +48,7 @@ PIE instance 0 is the server (the listen server's own player) and its log net is
   - `FrameShift`: the same event happened on another frame. The `F` field gives both frames.
   - `MissingOnClient` / `ExtraOnClient`: the event only happened on one side.
   - `Corrected`: the client's first prediction differed and a resim fixed it.
-- Expected differences: on the server a `Trigger` line's `Interp` is an estimate until the client's frame override arrives, and the spawn uses the override. A `SimulatedPredicted` + `ForwardSimulate` projectile (the rocket) runs its hit effects everywhere except on the shooter.
+- Expected differences: a `SimulatedPredicted` + `ForwardSimulate` projectile (the rocket) runs its hit effects everywhere except on the shooter. Its lines have `ServerApplied=1`, and the report accepts `Applies=0` and `Impulses=0` on the shooter's client for them. The server's `RadialOverlap`, `RadialVictim` and `Impulse` lines from those hits are counted as `serverOnly` in the client's summary instead of as divergences.
 - Values are compared exactly. Don't add tolerances without asking the user.
 - Actor names are mapped to the same name on both sides: `Class@P<PlayerId>` for pawns, `Class@G<NetGUID>` for other replicated actors (`Class@H<NetRefHandle>` when Iris is on), and the class name for an actor that is the only one of its class in a world.
 - `logDirectory` (`Saved/Gunsmith/Tests/<timestamp>`) holds one log per net, sorted by frame, for grepping the lines around a divergence.

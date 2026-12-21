@@ -207,6 +207,10 @@ struct FGunsmithDeterminismClientSummary
 	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
 	int32 MissingOnClient = 0;
 	
+	// Hit effects that only the server applies, such as this client's rocket explosions. These aren't divergences
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	int32 ServerOnly = 0;
+	
 	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
 	int32 ExtraOnClient = 0;
 	

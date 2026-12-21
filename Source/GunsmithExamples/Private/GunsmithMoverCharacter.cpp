@@ -1053,11 +1053,16 @@ void AGunsmithMoverCharacter::EnableDebugMovement(int32 MoveType)
 
 void AGunsmithMoverCharacter::DebugLookAt(const FVector& TargetLocation)
 {
-	const FVector ViewLocation = CameraComponent ? CameraComponent->GetComponentLocation() : GetActorLocation();
+	const FGSSimulationOffset CameraOffset = IGSShootingInterface::Execute_GetSimulationCameraOffset(this);
 	
-	LookRotation = (TargetLocation - ViewLocation).Rotation();
-	LookRotation.Pitch = FMath::Clamp(LookRotation.Pitch, InputConfig.InputPitchMin, InputConfig.InputPitchMax);
-	LookRotation.Roll = 0.0f;
+	// Turning moves the camera, so repeat until it's aimed from where it ends up
+	constexpr int32 NumIterations = 8;
+	for (int32 i = 0; i < NumIterations; i++)
+	{
+		LookRotation = (TargetLocation - CameraOffset.GetWorldLocation(GetActorTransform(), LookRotation)).Rotation();
+		LookRotation.Pitch = FMath::Clamp(LookRotation.Pitch, InputConfig.InputPitchMin, InputConfig.InputPitchMax);
+		LookRotation.Roll = 0.0f;
+	}
 	
 	SetControlRotation(GetAuthoritativeAimRotation() + CurrentRecoilRotation);
 }

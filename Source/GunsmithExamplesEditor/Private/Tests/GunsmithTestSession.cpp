@@ -156,6 +156,7 @@ bool FGunsmithTestSession::Start(const FGunsmithTestStartParams& Params, FString
 	ScriptStartGameTime = -1.0;
 	ScriptTime = 0.0f;
 	StopAfterSeconds = 0.0f;
+	ProjectileWaitStartGameTime = -1.0;
 	LogDirectory = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Gunsmith"), TEXT("Tests"), FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S"))));
 	
 	if (IConsoleVariable* LogLevelVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("Gunsmith.Debug.DeterminismLog")))
@@ -168,6 +169,14 @@ bool FGunsmithTestSession::Start(const FGunsmithTestStartParams& Params, FString
 	UEditorPerformanceSettings* PerformanceSettings = GetMutableDefault<UEditorPerformanceSettings>();
 	bPreviousThrottle = PerformanceSettings->bThrottleCPUWhenNotForeground;
 	PerformanceSettings->bThrottleCPUWhenNotForeground = false;
+	
+	// Otherwise every frame searches the whole editor UI for each game viewport, which gets slower with every session
+	if (IConsoleVariable* FastWidgetPathVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("Slate.EnableFastWidgetPath")))
+	{
+		bPreviousFastWidgetPath = FastWidgetPathVariable->GetBool();
+		FastWidgetPathVariable->Set(true, ECVF_SetByConsole);
+	}
+	
 	bSettingsChanged = true;
 	
 	GLog->AddOutputDevice(&LogCapture);
@@ -196,6 +205,7 @@ bool FGunsmithTestSession::RunScript(const TArray<FGunsmithTestInputStep>& InSte
 	}
 	
 	StopAfterSeconds = FMath::Max(InStopAfterSeconds, 0.0f);
+	ProjectileWaitStartGameTime = -1.0;
 	ScriptTime = 0.0f;
 	
 	// A script given before the players are ready starts when the session starts running
@@ -341,8 +351,11 @@ bool FGunsmithTestSession::Tick(float DeltaTime)
 		break;
 	
 	case EGunsmithTestPhase::Running:
-		UpdateScript();
-		if (StopAfterSeconds > 0.0f && ScriptTime >= StopAfterSeconds)
+		if (StopAfterSeconds <= 0.0f || ScriptTime < StopAfterSeconds)
+		{
+			UpdateScript();
+		}
+		else if (!ServerWorld || HaveProjectilesSettled(ServerWorld->GetTimeSeconds()))
 		{
 			FString Error;
 			Stop(Error);
@@ -462,6 +475,41 @@ void FGunsmithTestSession::StopAllSteps()
 			StopStep(State);
 		}
 	}
+}
+
+bool FGunsmithTestSession::HaveProjectilesSettled(double GameTime)
+{
+	if (ProjectileWaitStartGameTime < 0.0)
+	{
+		StopAllSteps();
+		ProjectileWaitStartGameTime = GameTime;
+		LastProjectileGameTime = GameTime;
+	}
+	
+	int32 NumProjectiles = 0;
+	for (const UWorld* World : GetPIEWorlds())
+	{
+		const UGSWorldStateSubsystem* WorldState = World->GetSubsystem<UGSWorldStateSubsystem>();
+		NumProjectiles += WorldState ? WorldState->GetNumActiveProjectiles() : 0;
+	}
+	
+	if (NumProjectiles > 0)
+	{
+		LastProjectileGameTime = GameTime;
+	}
+	
+	if (GameTime - LastProjectileGameTime >= ProjectileSettleSeconds)
+	{
+		return true;
+	}
+	
+	if (GameTime - ProjectileWaitStartGameTime < ProjectileTimeoutSeconds)
+	{
+		return false;
+	}
+	
+	AddMessage(FString::Printf(TEXT("Projectiles were still being simulated %.0f seconds after the script ended, stopping anyway"), ProjectileTimeoutSeconds));
+	return true;
 }
 
 bool FGunsmithTestSession::ArePlayersReady() const
@@ -618,6 +666,11 @@ void FGunsmithTestSession::RestoreSettings()
 	if (IConsoleVariable* LogLevelVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("Gunsmith.Debug.DeterminismLog")))
 	{
 		LogLevelVariable->Set(PreviousLogLevel, ECVF_SetByConsole);
+	}
+	
+	if (IConsoleVariable* FastWidgetPathVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("Slate.EnableFastWidgetPath")))
+	{
+		FastWidgetPathVariable->Set(bPreviousFastWidgetPath, ECVF_SetByConsole);
 	}
 	
 	GetMutableDefault<UEditorPerformanceSettings>()->bThrottleCPUWhenNotForeground = bPreviousThrottle;

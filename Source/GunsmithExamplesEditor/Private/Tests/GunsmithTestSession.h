@@ -92,12 +92,16 @@ public:
 private:
 	static constexpr double PlayerTimeoutSeconds = 60.0;
 	static constexpr uint64 NameRefreshInterval = 10;
+	static constexpr double ProjectileTimeoutSeconds = 10.0;
+	// Gives the effects of the last projectile time to reach every client
+	static constexpr double ProjectileSettleSeconds = 0.5;
 	
 	bool Tick(float DeltaTime);
 	void UpdateScript();
 	bool StartStep(FGunsmithTestStepState& State, FString& OutError);
 	void StopStep(FGunsmithTestStepState& State);
 	void StopAllSteps();
+	bool HaveProjectilesSettled(double GameTime);
 	bool ArePlayersReady() const;
 	void RefreshActorNames();
 	void SetPhase(EGunsmithTestPhase NewPhase);
@@ -134,9 +138,12 @@ private:
 	double ScriptStartGameTime = -1.0;
 	float ScriptTime = 0.0f;
 	float StopAfterSeconds = 0.0f;
+	double ProjectileWaitStartGameTime = -1.0;
+	double LastProjectileGameTime = -1.0;
 	uint64 LastNameRefreshFrame = 0;
 	int32 PreviousLogLevel = 0;
 	bool bPreviousThrottle = true;
+	bool bPreviousFastWidgetPath = false;
 	bool bSettingsChanged = false;
 };
 

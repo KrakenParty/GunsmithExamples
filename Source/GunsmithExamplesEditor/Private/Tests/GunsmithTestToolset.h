@@ -53,7 +53,7 @@ public:
 	 * real input. Replaces any script already playing. Given before the session is Running, it starts when it is.
 	 * @param Steps Each input to inject or console command to run, at a time in seconds from the start of the script.
 	 *   Don't overlap steps for the same action on the same instance.
-	 * @param StopAfterSeconds Script time at which the session stops itself, 0 to keep it running.
+	 * @param StopAfterSeconds Script time at which the session stops itself, 0 to keep it running. It first waits for up to 10 seconds for active projectiles to be destroyed.
 	 * @return The session status.
 	 */
 	UFUNCTION(meta = (AICallable, AIAccessMode = "Write"), Category = "Gunsmith|Tests")

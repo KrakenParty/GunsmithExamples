@@ -23,6 +23,10 @@ struct FGunsmithDeterminismOptions
 	int32 MaxDivergences = 20;
 	TSet<FString> SkippedStages;
 	TSet<FString> IgnoredFields;
+	// Can be 0 on the shooter's client when the line has ServerApplied=1
+	TSet<FString> HitEffectFields;
+	// Logged by a projectile's hit effects, so missing on the shooter's client when only the server applies them
+	TSet<FString> HitEffectStages;
 	TSet<FString> IdentityFields;
 	TSet<FString> CorrectionStages;
 	TSet<FString> ActorFields;
@@ -48,6 +52,8 @@ private:
 	static FString ReplaceActorNames(const FString& Text, const TMap<FString, FString>* Names);
 	static FString MakeKey(const FGunsmithDeterminismEntry& Entry, const TSet<FString>& IdentityFields, bool bIncludeFrame);
 	static bool IsLocal(const FGunsmithDeterminismEntry& Entry, const FGunsmithDeterminismOptions& Options, const FString& Net);
+	static const FString* FindField(const FGunsmithDeterminismEntry& Entry, const FString& Key);
+	static TSet<const FGunsmithDeterminismEntry*> FindServerOnlyHitEffects(const TArray<FGunsmithDeterminismEntry>& Entries, const FGunsmithDeterminismOptions& Options, const FString& ServerNet, const FString& Net);
 	static bool IsIgnoredField(const FGunsmithDeterminismEntry& Entry, const FString& Field, const FGunsmithDeterminismOptions& Options);
 	static FString MakeLine(const FGunsmithDeterminismEntry& Entry);
 	static void CompareFields(const FGunsmithDeterminismEntry& Server, const FGunsmithDeterminismEntry& Client, const FGunsmithDeterminismOptions& Options, TArray<FGunsmithDeterminismFieldDiff>& OutDiffs);

@@ -54,7 +54,7 @@ void AGunsmithGameState_Accuracy::TryToSetUpPlayerStateForAutoShoot(APlayerState
 
 		if (ensure(GunsmithPlayerState))
 		{
-			GunsmithPlayerState->OnIdChanged.AddDynamic(this, &AGunsmithGameState_Accuracy::OnIdChanged);
+			GunsmithPlayerState->OnIdChanged.AddUniqueDynamic(this, &AGunsmithGameState_Accuracy::OnIdChanged);
 		}
 	}
 	else if (Player->GetPlayerId() != AutoShootData.PlayerIndex)
@@ -74,7 +74,7 @@ void AGunsmithGameState_Accuracy::TryToSetUpPlayerStateForAutoShoot(APlayerState
 		}
 		else
 		{
-			Player->OnPawnSet.AddDynamic(this, &AGunsmithGameState_Accuracy::OnPawnSet);
+			Player->OnPawnSet.AddUniqueDynamic(this, &AGunsmithGameState_Accuracy::OnPawnSet);
 		}
 	}
 #endif
@@ -87,6 +87,13 @@ void AGunsmithGameState_Accuracy::OnRep_AutoShootData()
 	{
 		if (!PlayerState || PlayerState->GetPlayerId() == AutoShootData.PlayerIndex)
 		{
+			continue;
+		}
+		
+		// The setting can arrive before the player's ID or pawn
+		if (AutoShootData.PlayerIndex != INDEX_NONE)
+		{
+			TryToSetUpPlayerStateForAutoShoot(PlayerState);
 			continue;
 		}
 		
