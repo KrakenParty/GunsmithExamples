@@ -43,10 +43,13 @@ public:
 	 *   and physics body each frame, 3 also logs every anim blueprint for GetAnimationReport, which is slow. The previous value comes back when the session ends.
 	 * @param WarmupSeconds Server game time to wait after every player has a pawn.
 	 * @param GameMode Optional game mode class or Blueprint to play with instead of the map's.
+	 * @param LostInputFrames Chaos only. Frames of each client's shooting input that the server loses at the start of every
+	 *   LostInputPeriod frames while the script runs. Unlike latency and packet loss, the same frames are lost every time.
+	 * @param LostInputPeriod Frames from the start of one group of lost inputs to the next.
 	 * @return The session status.
 	 */
 	UFUNCTION(meta = (AICallable, AIAccessMode = "Write"), Category = "Gunsmith|Tests")
-	static FGunsmithTestSessionStatus StartTestSession(const FString& Map = TEXT(""), const FString& NetMode = TEXT("ListenServer"), int32 NumPlayers = 2, const FString& EmulationProfile = TEXT(""), int32 MinLatencyMs = 0, int32 MaxLatencyMs = 0, int32 PacketLossPercent = 0, int32 DeterminismLogLevel = 1, float WarmupSeconds = 2.0f, const FString& GameMode = TEXT(""));
+	static FGunsmithTestSessionStatus StartTestSession(const FString& Map = TEXT(""), const FString& NetMode = TEXT("ListenServer"), int32 NumPlayers = 2, const FString& EmulationProfile = TEXT(""), int32 MinLatencyMs = 0, int32 MaxLatencyMs = 0, int32 PacketLossPercent = 0, int32 DeterminismLogLevel = 1, float WarmupSeconds = 2.0f, const FString& GameMode = TEXT(""), int32 LostInputFrames = 0, int32 LostInputPeriod = 60);
 	
 	/**
 	 * Plays input on the session's players by injecting Enhanced Input actions into their local player, the same path as

@@ -51,6 +51,8 @@ struct FGunsmithTestStartParams
 	int32 MinLatency = 0;
 	int32 MaxLatency = 0;
 	int32 PacketLoss = 0;
+	int32 LostInputFrames = 0;
+	int32 LostInputPeriod = 60;
 	int32 DeterminismLogLevel = 1;
 	float WarmupSeconds = 2.0f;
 };
@@ -107,6 +109,7 @@ private:
 	void RefreshActorNames();
 	void SetPhase(EGunsmithTestPhase NewPhase);
 	void Finish(const FString& Message);
+	void SetLostInputs(int32 LostFrames, int32 Period);
 	void RestoreSettings();
 	void AddMessage(const FString& Message);
 	bool IsActive() const;

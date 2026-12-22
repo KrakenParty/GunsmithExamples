@@ -360,6 +360,7 @@ bool FGunsmithTestSession::Tick(float DeltaTime)
 		if (ReadyGameTime >= 0.0 && (!ServerWorld || ServerWorld->GetTimeSeconds() - ReadyGameTime >= StartParams.WarmupSeconds))
 		{
 			SetPhase(EGunsmithTestPhase::Running);
+			SetLostInputs(StartParams.LostInputFrames, StartParams.LostInputPeriod);
 			ScriptStartGameTime = ServerWorld ? ServerWorld->GetTimeSeconds() : 0.0;
 			ScriptTime = 0.0f;
 		}
@@ -669,6 +670,17 @@ void FGunsmithTestSession::Finish(const FString& Message)
 	SetPhase(EGunsmithTestPhase::Finished);
 }
 
+void FGunsmithTestSession::SetLostInputs(int32 LostFrames, int32 Period)
+{
+	IConsoleVariable* FramesVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("Gunsmith.Debug.LostInputFrames"));
+	IConsoleVariable* PeriodVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("Gunsmith.Debug.LostInputPeriod"));
+	if (FramesVariable && PeriodVariable)
+	{
+		FramesVariable->Set(LostFrames, ECVF_SetByConsole);
+		PeriodVariable->Set(Period, ECVF_SetByConsole);
+	}
+}
+
 void FGunsmithTestSession::RestoreSettings()
 {
 	if (!bSettingsChanged)
@@ -677,6 +689,7 @@ void FGunsmithTestSession::RestoreSettings()
 	}
 	
 	bSettingsChanged = false;
+	SetLostInputs(0, FGunsmithTestStartParams().LostInputPeriod);
 	
 	if (IConsoleVariable* LogLevelVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("Gunsmith.Debug.DeterminismLog")))
 	{

@@ -10,7 +10,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/PackageName.h"
 
-FGunsmithTestSessionStatus UGunsmithTestToolset::StartTestSession(const FString& Map, const FString& NetMode, int32 NumPlayers, const FString& EmulationProfile, int32 MinLatencyMs, int32 MaxLatencyMs, int32 PacketLossPercent, int32 DeterminismLogLevel, float WarmupSeconds, const FString& GameMode)
+FGunsmithTestSessionStatus UGunsmithTestToolset::StartTestSession(const FString& Map, const FString& NetMode, int32 NumPlayers, const FString& EmulationProfile, int32 MinLatencyMs, int32 MaxLatencyMs, int32 PacketLossPercent, int32 DeterminismLogLevel, float WarmupSeconds, const FString& GameMode, int32 LostInputFrames, int32 LostInputPeriod)
 {
 	FGunsmithTestStartParams Params;
 	Params.Map = Map.TrimStartAndEnd();
@@ -19,6 +19,8 @@ FGunsmithTestSessionStatus UGunsmithTestToolset::StartTestSession(const FString&
 	Params.MinLatency = FMath::Max(MinLatencyMs, 0);
 	Params.MaxLatency = FMath::Max(MaxLatencyMs, 0);
 	Params.PacketLoss = FMath::Clamp(PacketLossPercent, 0, 100);
+	Params.LostInputFrames = FMath::Max(LostInputFrames, 0);
+	Params.LostInputPeriod = FMath::Max(LostInputPeriod, 1);
 	Params.DeterminismLogLevel = DeterminismLogLevel;
 	Params.WarmupSeconds = FMath::Max(WarmupSeconds, 0.0f);
 	

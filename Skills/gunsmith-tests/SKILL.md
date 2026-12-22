@@ -20,6 +20,7 @@ Starting a test clears the editor's Output Log, as its old lines slow down every
 ## Workflow
 
 1. `StartTestSession` with `map`, `netMode` (`ListenServer`, `DedicatedServer`, `Standalone`), `numPlayers`, optional network emulation (`emulationProfile` or `minLatencyMs`/`maxLatencyMs`/`packetLossPercent`), `determinismLogLevel` (1, 2 or 3) and `warmupSeconds`.
+   - To test lost inputs on Chaos, use `lostInputFrames` and `lostInputPeriod` instead of packet loss. The server loses the first `lostInputFrames` of every `lostInputPeriod` frames of shooting input, so the same frames are lost in every run. `4`/`15` hits a different part of the fire rate each time, `1`/`7` tests single frames and `12`/`45` tests long gaps.
 2. `RunInputScript` with `steps` and `stopAfterSeconds`. It can be called right after the start: the script waits until every player has a pawn and the warmup has passed.
    - Each step has `time`, `duration`, `instance`, and either `action` + `value` (an Enhanced Input action found on the pawn or controller: property name, asset name or `IA_` name) or `command` (a console command run in that world).
 3. Poll `GetTestSessionStatus` until `phase` is `Finished`. After `stopAfterSeconds` the session releases every input and waits until there have been no active projectiles for 0.5 seconds, as some apply damage or impulses when they're destroyed. It gives up after 10 seconds and adds a message to the status. It also lists each world, its frame, its local pawn, and any warnings or errors logged.
