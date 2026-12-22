@@ -88,6 +88,7 @@ public:
 	bool Stop(FString& OutError);
 	FGunsmithTestSessionStatus GetStatus() const;
 	FGunsmithDeterminismReport BuildReport(const FGunsmithDeterminismOptions& Options);
+	TArray<FGunsmithAnimationDifference> BuildAnimationReport(int32 MaxDifferences, const FString& Filter, int32 FirstFrame);
 
 private:
 	static constexpr double PlayerTimeoutSeconds = 60.0;

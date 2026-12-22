@@ -5,6 +5,7 @@
 #if UE_VERSION_NEWER_THAN_OR_EQUAL(5, 8, 0)
 
 #include "HAL/FileManager.h"
+#include "Internationalization/Regex.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -18,7 +19,7 @@ FGunsmithDeterminismOptions FGunsmithDeterminismAnalyzer::MakeOptions(int32 MaxD
 		TEXT("RollbackFrame,RollbackQueue,RollbackStart,HitboxDrawn,HitboxRewind,ResimStart,ResimRequest,ResimBubble,ResimBounds,MassRestore,")
 		TEXT("RepBodyState,RepBodyContacts,RepBody,RestSnap,ServerRest,ImpulseDrop,ImpulseReplay,ImpulseQueue,Correction,CorrectionSent,CorrectionOk,")
 		TEXT("CorrectionLost,CorrectionLate,CorrectionResim,LateCue,LateCueResim,LateCueMoved,LateCueNoResim,BodyRestore,ProjForwardSim,")
-		TEXT("DamageRestore,DamageSkip,DamageQueue,ReconcileInput,Reconcile,BackendOrder,CharLaunchQueue,AnimInputs,AnimPose"));
+		TEXT("DamageRestore,DamageSkip,DamageQueue,ReconcileInput,Reconcile,BackendOrder,CharLaunchQueue,AnimInputs,AnimPose,AnimState"));
 	AddList(Options.SkippedStages, ExtraSkippedStages);
 	
 	// Fields that describe the local timeline or role rather than the result. Stage.Field ignores a field in one stage
@@ -51,9 +52,98 @@ void FGunsmithDeterminismAnalyzer::ParseLines(const TArray<FString>& Lines, cons
 		}
 		
 		Entry.Text = ReplaceActorNames(Entry.Text, ActorNames.Find(Entry.Net));
-		ParseFields(Entry.Text, Entry.Fields);
+		// CompareAnimation parses these, as their values can contain anything
+		if (Entry.Stage != TEXT("AnimState"))
+		{
+			ParseFields(Entry.Text, Entry.Fields);
+		}
+		
 		OutEntries.Add(MoveTemp(Entry));
 	}
+}
+
+TArray<FGunsmithAnimationDifference> FGunsmithDeterminismAnalyzer::CompareAnimation(const TArray<FGunsmithDeterminismEntry>& Entries, int32 MaxDifferences, const FString& Filter, int32 FirstFrame)
+{
+	TMap<FString, TMap<FString, FString>> ServerStates;
+	auto MakeStateKey = [](const FString& Owner, int32 Frame) { return FString::Printf(TEXT("%s %d"), *Owner, Frame); };
+	
+	for (const FGunsmithDeterminismEntry& Entry : Entries)
+	{
+		if (Entry.Stage == TEXT("AnimState") && Entry.Net == TEXT("Server") && Entry.Frame >= FirstFrame)
+		{
+			FString Owner;
+			TMap<FString, FString> Values;
+			ParseAnimState(Entry, Filter, Owner, Values);
+			ServerStates.Add(MakeStateKey(Owner, Entry.Frame), MoveTemp(Values));
+		}
+	}
+	
+	TMap<FString, FGunsmithAnimationDifference> Differences;
+	for (const FGunsmithDeterminismEntry& Entry : Entries)
+	{
+		if (Entry.Stage != TEXT("AnimState") || Entry.Net == TEXT("Server"))
+		{
+			continue;
+		}
+		
+		FString Owner;
+		TMap<FString, FString> ClientValues;
+		ParseAnimState(Entry, Filter, Owner, ClientValues);
+		
+		const TMap<FString, FString>* ServerValues = ServerStates.Find(MakeStateKey(Owner, Entry.Frame));
+		if (!ServerValues)
+		{
+			continue;
+		}
+		
+		TSet<FString> Names;
+		ServerValues->GetKeys(Names);
+		for (const TPair<FString, FString>& ClientValue : ClientValues)
+		{
+			Names.Add(ClientValue.Key);
+		}
+		
+		for (const FString& Name : Names)
+		{
+			FGunsmithAnimationDifference& Difference = Differences.FindOrAdd(Entry.Net + Owner + Name);
+			Difference.FramesCompared++;
+			
+			const FString ServerValue = ServerValues->FindRef(Name);
+			const FString ClientValue = ClientValues.FindRef(Name);
+			if (ServerValue.Equals(ClientValue, ESearchCase::CaseSensitive))
+			{
+				continue;
+			}
+			
+			Difference.FramesDifferent++;
+			if (Difference.FirstFrame == INDEX_NONE || Entry.Frame < Difference.FirstFrame)
+			{
+				Difference.Net = Entry.Net;
+				Difference.Owner = Owner;
+				Difference.Name = Name;
+				Difference.FirstFrame = Entry.Frame;
+				Difference.Server = ServerValue;
+				Difference.Client = ClientValue;
+			}
+		}
+	}
+	
+	TArray<FGunsmithAnimationDifference> Result;
+	for (TPair<FString, FGunsmithAnimationDifference>& Difference : Differences)
+	{
+		if (Difference.Value.FramesDifferent > 0)
+		{
+			Result.Add(MoveTemp(Difference.Value));
+		}
+	}
+	
+	Result.StableSort([](const FGunsmithAnimationDifference& Lhs, const FGunsmithAnimationDifference& Rhs)
+	{
+		return Lhs.FirstFrame != Rhs.FirstFrame ? Lhs.FirstFrame < Rhs.FirstFrame : Lhs.FramesDifferent > Rhs.FramesDifferent;
+	});
+	
+	Result.SetNum(FMath::Clamp(MaxDifferences, 0, Result.Num()));
+	return Result;
 }
 
 FGunsmithDeterminismReport FGunsmithDeterminismAnalyzer::Compare(const TArray<FGunsmithDeterminismEntry>& Entries, const FGunsmithDeterminismOptions& Options)
@@ -410,6 +500,41 @@ bool FGunsmithDeterminismAnalyzer::ParseLine(const FString& Line, FGunsmithDeter
 	OutEntry.Frame = FCString::Atoi(*Line.Mid(FrameStart, Index - FrameStart));
 	OutEntry.Text = Line.Mid(Index).TrimStartAndEnd();
 	return !OutEntry.Stage.IsEmpty();
+}
+
+void FGunsmithDeterminismAnalyzer::ParseAnimState(const FGunsmithDeterminismEntry& Entry, const FString& Filter, FString& OutOwner, TMap<FString, FString>& OutValues)
+{
+	// The owner comes first, then each name is followed by its value
+	TArray<FString> Parts;
+	Entry.Text.ParseIntoArray(Parts, TEXT("\t"), false);
+	
+	// Each world has its own prefix in object paths
+	static const FRegexPattern WorldPrefixPattern(TEXT("UEDPIE_\\d+_"));
+	
+	OutOwner = Parts.IsEmpty() ? FString() : Parts[0].TrimStartAndEnd();
+	
+	for (int32 Index = 1; Index + 1 < Parts.Num(); Index += 2)
+	{
+		if (Filter.IsEmpty() || Parts[Index].Contains(Filter))
+		{
+			FString Value = Parts[Index + 1];
+			if (Value.Contains(TEXT("UEDPIE_")))
+			{
+				FString StrippedValue;
+				int32 CopiedTo = 0;
+				FRegexMatcher Matcher(WorldPrefixPattern, Value);
+				while (Matcher.FindNext())
+				{
+					StrippedValue += Value.Mid(CopiedTo, Matcher.GetMatchBeginning() - CopiedTo);
+					CopiedTo = Matcher.GetMatchEnding();
+				}
+				
+				Value = StrippedValue + Value.Mid(CopiedTo);
+			}
+			
+			OutValues.Add(Parts[Index], MoveTemp(Value));
+		}
+	}
 }
 
 void FGunsmithDeterminismAnalyzer::ParseFields(const FString& Text, TArray<TPair<FString, FString>>& OutFields)

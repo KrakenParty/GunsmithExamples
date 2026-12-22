@@ -17,7 +17,7 @@ While PIE loads, calls can return "slow task". Retry them.
 
 ## Workflow
 
-1. `StartTestSession` with `map`, `netMode` (`ListenServer`, `DedicatedServer`, `Standalone`), `numPlayers`, optional network emulation (`emulationProfile` or `minLatencyMs`/`maxLatencyMs`/`packetLossPercent`), `determinismLogLevel` (1 or 2) and `warmupSeconds`.
+1. `StartTestSession` with `map`, `netMode` (`ListenServer`, `DedicatedServer`, `Standalone`), `numPlayers`, optional network emulation (`emulationProfile` or `minLatencyMs`/`maxLatencyMs`/`packetLossPercent`), `determinismLogLevel` (1, 2 or 3) and `warmupSeconds`.
 2. `RunInputScript` with `steps` and `stopAfterSeconds`. It can be called right after the start: the script waits until every player has a pawn and the warmup has passed.
    - Each step has `time`, `duration`, `instance`, and either `action` + `value` (an Enhanced Input action found on the pawn or controller: property name, asset name or `IA_` name) or `command` (a console command run in that world).
 3. Poll `GetTestSessionStatus` until `phase` is `Finished`. After `stopAfterSeconds` the session releases every input and waits until there have been no active projectiles for 0.5 seconds, as some apply damage or impulses when they're destroyed. It gives up after 10 seconds and adds a message to the status. It also lists each world, its frame, its local pawn, and any warnings or errors logged.
@@ -26,6 +26,14 @@ While PIE loads, calls can return "slow task". Retry them.
 ## Instances
 
 PIE instance 0 is the server (the listen server's own player) and its log net is `Server`. Instance N is the client logged as `ClientN`. With a dedicated server, the clients start at instance 1.
+
+## Animation differences
+
+`GetAnimationReport` lists every anim blueprint variable, montage and anim node that differed between the server and a client on the same simulation frame, with its values on the first frame. Use it to find graph values that are read from live state instead of the frame being animated.
+
+- It needs `determinismLogLevel` 3, which is slow enough to change the result: inputs arrive late and poses are merged. Set `Gunsmith.Animation.MaxPoseTicksPerUpdate 16` for the session so that poses aren't merged, set it back to 0 afterwards, and don't judge `GetDeterminismReport` from a level 3 run.
+- `firstFrame` skips differences left over from when players joined, such as turn in place timers.
+- `filter` limits it to names containing some text, such as `Node`, `Montage` or a variable name.
 
 ## Useful console commands for steps
 

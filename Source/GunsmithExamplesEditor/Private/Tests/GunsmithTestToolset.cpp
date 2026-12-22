@@ -91,6 +91,11 @@ FGunsmithDeterminismReport UGunsmithTestToolset::GetDeterminismReport(int32 MaxD
 	return FGunsmithTestSession::Get().BuildReport(FGunsmithDeterminismAnalyzer::MakeOptions(MaxDivergences, SkipStages, IgnoreFields));
 }
 
+TArray<FGunsmithAnimationDifference> UGunsmithTestToolset::GetAnimationReport(int32 MaxDifferences, const FString& Filter, int32 FirstFrame)
+{
+	return FGunsmithTestSession::Get().BuildAnimationReport(MaxDifferences, Filter, FirstFrame);
+}
+
 void UGunsmithTestToolset::RaiseError(const FString& Message)
 {
 	UKismetSystemLibrary::RaiseScriptError(Message);

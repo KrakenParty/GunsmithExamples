@@ -44,10 +44,12 @@ public:
 	// ActorNames maps each world's actor names to names shared by the server and clients
 	static void ParseLines(const TArray<FString>& Lines, const TMap<FString, TMap<FString, FString>>& ActorNames, TArray<FGunsmithDeterminismEntry>& OutEntries);
 	static FGunsmithDeterminismReport Compare(const TArray<FGunsmithDeterminismEntry>& Entries, const FGunsmithDeterminismOptions& Options);
+	static TArray<FGunsmithAnimationDifference> CompareAnimation(const TArray<FGunsmithDeterminismEntry>& Entries, int32 MaxDifferences, const FString& Filter, int32 FirstFrame);
 	static void WriteLogs(const TArray<FGunsmithDeterminismEntry>& Entries, const FString& Directory);
 
 private:
 	static bool ParseLine(const FString& Line, FGunsmithDeterminismEntry& OutEntry);
+	static void ParseAnimState(const FGunsmithDeterminismEntry& Entry, const FString& Filter, FString& OutOwner, TMap<FString, FString>& OutValues);
 	static void ParseFields(const FString& Text, TArray<TPair<FString, FString>>& OutFields);
 	static FString ReplaceActorNames(const FString& Text, const TMap<FString, FString>* Names);
 	static FString MakeKey(const FGunsmithDeterminismEntry& Entry, const TSet<FString>& IdentityFields, bool bIncludeFrame);

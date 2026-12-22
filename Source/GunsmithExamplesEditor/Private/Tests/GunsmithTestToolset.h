@@ -40,7 +40,7 @@ public:
 	 * @param MaxLatencyMs Highest added latency. 0 with no packet loss turns emulation off.
 	 * @param PacketLossPercent Percentage of each client's packets dropped in each direction.
 	 * @param DeterminismLogLevel Gunsmith.Debug.DeterminismLog for the session: 1 logs events, 2 also logs every projectile
-	 *   and physics body each frame. The previous value comes back when the session ends.
+	 *   and physics body each frame, 3 also logs every anim blueprint for GetAnimationReport, which is slow. The previous value comes back when the session ends.
 	 * @param WarmupSeconds Server game time to wait after every player has a pawn.
 	 * @param GameMode Optional game mode class or Blueprint to play with instead of the map's.
 	 * @return The session status.
@@ -85,6 +85,18 @@ public:
 	 */
 	UFUNCTION(meta = (AICallable, AIAccessMode = "Read"), Category = "Gunsmith|Tests")
 	static FGunsmithDeterminismReport GetDeterminismReport(int32 MaxDivergences = 20, const FString& SkipStages = TEXT(""), const FString& IgnoreFields = TEXT(""));
+	
+	/**
+	 * Compares the anim blueprint of every character that is animated from the simulation between the server and each client.
+	 * The session has to use DeterminismLogLevel 3. A variable that differs before anything else does is usually read from
+	 * live state instead of the frame being animated.
+	 * @param MaxDifferences Most differences to list, by the first frame they differ on.
+	 * @param Filter Optional text that the name must contain, e.g. Node, Montage or a variable name.
+	 * @param FirstFrame Simulation frame to compare from, to skip differences left over from when players joined.
+	 * @return Each variable, montage and anim node that differed, with its values on the first frame that it did.
+	 */
+	UFUNCTION(meta = (AICallable, AIAccessMode = "Read"), Category = "Gunsmith|Tests")
+	static TArray<FGunsmithAnimationDifference> GetAnimationReport(int32 MaxDifferences = 50, const FString& Filter = TEXT(""), int32 FirstFrame = 0);
 
 private:
 	static void RaiseError(const FString& Message);

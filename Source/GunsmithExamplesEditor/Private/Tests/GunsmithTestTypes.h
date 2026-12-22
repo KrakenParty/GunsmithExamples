@@ -174,6 +174,39 @@ struct FGunsmithDeterminismDivergence
 	FString ClientLine;
 };
 
+// An anim blueprint variable, montage or anim node that differed between the server and a client on the same simulation frame
+USTRUCT(BlueprintType)
+struct FGunsmithAnimationDifference
+{
+	GENERATED_BODY()
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	FString Net;
+	
+	// The character being animated
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	FString Owner;
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	FString Name;
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	int32 FramesCompared = 0;
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	int32 FramesDifferent = 0;
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	int32 FirstFrame = INDEX_NONE;
+	
+	// The values on the first frame. Empty if that side didn't have it
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	FString Server;
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	FString Client;
+};
+
 USTRUCT(BlueprintType)
 struct FGunsmithDeterminismClientSummary
 {

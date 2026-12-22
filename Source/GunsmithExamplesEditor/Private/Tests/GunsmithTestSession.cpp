@@ -304,6 +304,15 @@ FGunsmithDeterminismReport FGunsmithTestSession::BuildReport(const FGunsmithDete
 	return Report;
 }
 
+TArray<FGunsmithAnimationDifference> FGunsmithTestSession::BuildAnimationReport(int32 MaxDifferences, const FString& Filter, int32 FirstFrame)
+{
+	RefreshActorNames();
+	
+	TArray<FGunsmithDeterminismEntry> Entries;
+	FGunsmithDeterminismAnalyzer::ParseLines(LogCapture.GetDeterminismLines(), ActorNames, Entries);
+	return FGunsmithDeterminismAnalyzer::CompareAnimation(Entries, MaxDifferences, Filter, FirstFrame);
+}
+
 bool FGunsmithTestSession::Tick(float DeltaTime)
 {
 	const UWorld* ServerWorld = FindServerWorld();
