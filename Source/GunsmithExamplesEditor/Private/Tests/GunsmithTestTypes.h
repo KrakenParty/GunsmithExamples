@@ -207,6 +207,48 @@ struct FGunsmithAnimationDifference
 	FString Client;
 };
 
+// How smoothly part of a player was drawn on one client. A jump is how far a frame was from even movement between the frames on either side of it
+USTRUCT(BlueprintType)
+struct FGunsmithMotionSummary
+{
+	GENERATED_BODY()
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	FString Net;
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	FString Actor;
+	
+	// True if this is the client's own player, which it predicts
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	bool bLocal = false;
+	
+	// Body, Mesh, Rotation or a Pose bone relative to the mesh. The client's own player also has View, ViewRotation and OnScreen, which is its head relative to the camera
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	FString Part;
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	int32 Frames = 0;
+	
+	// Frames that jumped by more than the limit
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	int32 Jumps = 0;
+	
+	// Jump sizes in centimeters, or degrees for rotations
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	float Median = 0.0f;
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	float Percentile95 = 0.0f;
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	float Largest = 0.0f;
+	
+	// Game time of the largest jump, to find it in Motion.csv
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	float LargestTime = 0.0f;
+};
+
 USTRUCT(BlueprintType)
 struct FGunsmithDeterminismClientSummary
 {

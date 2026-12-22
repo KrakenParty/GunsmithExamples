@@ -98,6 +98,11 @@ TArray<FGunsmithAnimationDifference> UGunsmithTestToolset::GetAnimationReport(in
 	return FGunsmithTestSession::Get().BuildAnimationReport(MaxDifferences, Filter, FirstFrame);
 }
 
+TArray<FGunsmithMotionSummary> UGunsmithTestToolset::GetMotionReport(float MaxPositionJump, float MaxRotationJump)
+{
+	return FGunsmithTestSession::Get().BuildMotionReport(MaxPositionJump, MaxRotationJump);
+}
+
 void UGunsmithTestToolset::RaiseError(const FString& Message)
 {
 	UKismetSystemLibrary::RaiseScriptError(Message);

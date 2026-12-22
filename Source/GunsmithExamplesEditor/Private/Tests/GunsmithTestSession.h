@@ -8,6 +8,7 @@
 
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
+#include "GunsmithMotionRecorder.h"
 #include "GunsmithTestTypes.h"
 #include "Misc/OutputDevice.h"
 #include "Settings/LevelEditorPlaySettings.h"
@@ -91,6 +92,7 @@ public:
 	FGunsmithTestSessionStatus GetStatus() const;
 	FGunsmithDeterminismReport BuildReport(const FGunsmithDeterminismOptions& Options);
 	TArray<FGunsmithAnimationDifference> BuildAnimationReport(int32 MaxDifferences, const FString& Filter, int32 FirstFrame);
+	TArray<FGunsmithMotionSummary> BuildMotionReport(float MaxPositionJump, float MaxRotationJump);
 
 private:
 	static constexpr double PlayerTimeoutSeconds = 60.0;
@@ -115,6 +117,7 @@ private:
 	bool IsActive() const;
 	void OnPrePIEEnded(bool bIsSimulating);
 	void OnEndPIE(bool bIsSimulating);
+	void OnWorldPostActorTick(UWorld* World, ELevelTick TickType, float DeltaTime);
 	
 	static TArray<UWorld*> GetPIEWorlds();
 	static UWorld* FindPIEWorld(int32 PIEInstance);
@@ -130,6 +133,7 @@ private:
 	static TUniquePtr<FGunsmithTestSession> Instance;
 	
 	FGunsmithTestLogCapture LogCapture;
+	FGunsmithMotionRecorder MotionRecorder;
 	FGunsmithTestStartParams StartParams;
 	EGunsmithTestPhase Phase = EGunsmithTestPhase::Idle;
 	TArray<FGunsmithTestStepState> Steps;
@@ -140,6 +144,7 @@ private:
 	FTSTicker::FDelegateHandle TickerHandle;
 	FDelegateHandle PrePIEEndedHandle;
 	FDelegateHandle EndPIEHandle;
+	FDelegateHandle WorldPostActorTickHandle;
 	double PhaseStartRealTime = 0.0;
 	double ReadyGameTime = -1.0;
 	double ScriptStartGameTime = -1.0;

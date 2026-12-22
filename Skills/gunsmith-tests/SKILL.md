@@ -38,6 +38,15 @@ PIE instance 0 is the server (the listen server's own player) and its log net is
 - `firstFrame` skips differences left over from when players joined, such as turn in place timers.
 - `filter` limits it to names containing some text, such as `Node`, `Montage` or a variable name.
 
+## Smoothness
+
+`GetMotionReport` measures how smoothly each client drew every player. Call it after a run, like the other reports. It counts jumps, which are frames that were out of line with the frames on either side.
+
+- Compare the client's own player (`bLocal`) with the other players in the same run. Low frame rates and quick animations also cause jumps, so the count is never zero.
+- `OnScreen` is the head relative to the camera, which is what the player sees. If it jumps while `Mesh` and `View` are smooth, the camera and the character aren't drawn at the same time.
+- With Network Prediction, `Body` always moves in whole steps. Use `Mesh`.
+- Every frame is written to `Motion.csv` in the test's log directory.
+
 ## Useful console commands for steps
 
 - `Gunsmith.Debug.LookAt <ActorName or name prefix | X Y Z>` aims that instance's local character. The aim goes through normal input, so the server sees it like a real player's.

@@ -153,6 +153,7 @@ bool FGunsmithTestSession::Start(const FGunsmithTestStartParams& Params, FString
 	ActorNames.Reset();
 	LocalActors.Reset();
 	LogCapture.Reset();
+	MotionRecorder.Reset();
 	ReadyGameTime = -1.0;
 	ScriptStartGameTime = -1.0;
 	ScriptTime = 0.0f;
@@ -189,6 +190,7 @@ bool FGunsmithTestSession::Start(const FGunsmithTestStartParams& Params, FString
 	TickerHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this, &FGunsmithTestSession::Tick));
 	PrePIEEndedHandle = FEditorDelegates::PrePIEEnded.AddRaw(this, &FGunsmithTestSession::OnPrePIEEnded);
 	EndPIEHandle = FEditorDelegates::EndPIE.AddRaw(this, &FGunsmithTestSession::OnEndPIE);
+	WorldPostActorTickHandle = FWorldDelegates::OnWorldPostActorTick.AddRaw(this, &FGunsmithTestSession::OnWorldPostActorTick);
 	
 	SetPhase(EGunsmithTestPhase::Starting);
 	GEditor->RequestPlaySession(PlayParams);
@@ -317,6 +319,18 @@ TArray<FGunsmithAnimationDifference> FGunsmithTestSession::BuildAnimationReport(
 	TArray<FGunsmithDeterminismEntry> Entries;
 	FGunsmithDeterminismAnalyzer::ParseLines(LogCapture.GetDeterminismLines(), ActorNames, Entries);
 	return FGunsmithDeterminismAnalyzer::CompareAnimation(Entries, MaxDifferences, Filter, FirstFrame);
+}
+
+TArray<FGunsmithMotionSummary> FGunsmithTestSession::BuildMotionReport(float MaxPositionJump, float MaxRotationJump)
+{
+	RefreshActorNames();
+	
+	if (!LogDirectory.IsEmpty())
+	{
+		MotionRecorder.WriteSamples(LogDirectory, ActorNames);
+	}
+	
+	return MotionRecorder.Summarize(MaxPositionJump, MaxRotationJump, ActorNames);
 }
 
 bool FGunsmithTestSession::Tick(float DeltaTime)
@@ -663,9 +677,11 @@ void FGunsmithTestSession::Finish(const FString& Message)
 	FTSTicker::GetCoreTicker().RemoveTicker(TickerHandle);
 	FEditorDelegates::PrePIEEnded.Remove(PrePIEEndedHandle);
 	FEditorDelegates::EndPIE.Remove(EndPIEHandle);
+	FWorldDelegates::OnWorldPostActorTick.Remove(WorldPostActorTickHandle);
 	TickerHandle.Reset();
 	PrePIEEndedHandle.Reset();
 	EndPIEHandle.Reset();
+	WorldPostActorTickHandle.Reset();
 	
 	SetPhase(EGunsmithTestPhase::Finished);
 }
@@ -730,6 +746,14 @@ void FGunsmithTestSession::OnEndPIE(bool bIsSimulating)
 	if (IsActive())
 	{
 		Finish(Phase == EGunsmithTestPhase::Stopping ? FString() : TEXT("Play In Editor ended before the test stopped it"));
+	}
+}
+
+void FGunsmithTestSession::OnWorldPostActorTick(UWorld* World, ELevelTick TickType, float DeltaTime)
+{
+	if (Phase == EGunsmithTestPhase::Running && World && World->WorldType == EWorldType::PIE)
+	{
+		MotionRecorder.RecordFrame(World);
 	}
 }
 

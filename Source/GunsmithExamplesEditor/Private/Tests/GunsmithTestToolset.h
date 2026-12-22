@@ -100,6 +100,17 @@ public:
 	 */
 	UFUNCTION(meta = (AICallable, AIAccessMode = "Read"), Category = "Gunsmith|Tests")
 	static TArray<FGunsmithAnimationDifference> GetAnimationReport(int32 MaxDifferences = 50, const FString& Filter = TEXT(""), int32 FirstFrame = 0);
+	
+	/**
+	 * Measures how smoothly each client drew every player while the script ran. A jump is how far a frame was from even movement
+	 * between the frames on either side of it. Compare a client's own player with the others in the same run, as fast
+	 * animations and low frame rates also have some. Also writes every frame to Motion.csv in LogDirectory.
+	 * @param MaxPositionJump Centimeters a frame can be out by before it counts as a jump.
+	 * @param MaxRotationJump Degrees a frame can be out by before it counts as a jump.
+	 * @return Each part of each player on each client, with the client's own player first.
+	 */
+	UFUNCTION(meta = (AICallable, AIAccessMode = "Read"), Category = "Gunsmith|Tests")
+	static TArray<FGunsmithMotionSummary> GetMotionReport(float MaxPositionJump = 2.0f, float MaxRotationJump = 1.0f);
 
 private:
 	static void RaiseError(const FString& Message);
