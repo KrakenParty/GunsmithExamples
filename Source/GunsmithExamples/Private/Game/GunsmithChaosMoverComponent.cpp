@@ -7,15 +7,11 @@
 
 #if ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 6
 #include "ChaosMover/ChaosMoverLog.h"
-#if ENGINE_MINOR_VERSION >= 9
-#include "ChaosMover/Backends/ChaosMoverBackendComponent.h"
-#else
-#include "ChaosMover/Backends/ChaosMoverBackend.h"
-#endif
 #include "ChaosMover/Character/ChaosCharacterInputs.h"
 #include "ChaosMover/Character/Modes/ChaosFallingMode.h"
 #include "ChaosMover/Character/Modes/ChaosFlyingMode.h"
 #include "ChaosMover/Character/Modes/ChaosWalkingMode.h"
+#include "Netcode/Backends/GSChaosMoverBackendComponent.h"
 #endif
 
 UGunsmithChaosMoverComponent::UGunsmithChaosMoverComponent()
@@ -33,7 +29,7 @@ UGunsmithChaosMoverComponent::UGunsmithChaosMoverComponent()
 	bHandleStanceChanges = false;
 
 #if ENGINE_MAJOR_VERSION >= 5 && ENGINE_MINOR_VERSION > 6
-	BackendClass = UChaosMoverBackendComponent::StaticClass();
+	BackendClass = UGSChaosMoverBackendComponent::StaticClass();
 #endif
 }
 
