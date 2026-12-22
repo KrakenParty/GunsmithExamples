@@ -20,6 +20,7 @@
 #include "GunsmithDeterminismAnalyzer.h"
 #include "HAL/IConsoleManager.h"
 #include "InputAction.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Net/Iris/ReplicationSystem/EngineReplicationBridge.h"
@@ -176,6 +177,11 @@ bool FGunsmithTestSession::Start(const FGunsmithTestStartParams& Params, FString
 		bPreviousFastWidgetPath = FastWidgetPathVariable->GetBool();
 		FastWidgetPathVariable->Set(true, ECVF_SetByConsole);
 	}
+	
+	// Otherwise the output log keeps the lines of every session, and drawing them slows down each one after it
+	bPreviousClearOutputLog = false;
+	GConfig->GetBool(OutputLogSettingsSection, ClearOutputLogKey, bPreviousClearOutputLog, GEditorPerProjectIni);
+	GConfig->SetBool(OutputLogSettingsSection, ClearOutputLogKey, true, GEditorPerProjectIni);
 	
 	bSettingsChanged = true;
 	
@@ -680,6 +686,11 @@ void FGunsmithTestSession::RestoreSettings()
 	if (IConsoleVariable* FastWidgetPathVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("Slate.EnableFastWidgetPath")))
 	{
 		FastWidgetPathVariable->Set(bPreviousFastWidgetPath, ECVF_SetByConsole);
+	}
+	
+	if (GConfig)
+	{
+		GConfig->SetBool(OutputLogSettingsSection, ClearOutputLogKey, bPreviousClearOutputLog, GEditorPerProjectIni);
 	}
 	
 	GetMutableDefault<UEditorPerformanceSettings>()->bThrottleCPUWhenNotForeground = bPreviousThrottle;

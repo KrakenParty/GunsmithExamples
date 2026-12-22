@@ -15,6 +15,8 @@ D:\Dev\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe "C:\Dev\Gunsmith\GunsmithEx
 
 While PIE loads, calls can return "slow task". Retry them.
 
+Starting a test clears the editor's Output Log, as its old lines slow down every later test. The log file in `Saved/Logs` keeps them.
+
 ## Workflow
 
 1. `StartTestSession` with `map`, `netMode` (`ListenServer`, `DedicatedServer`, `Standalone`), `numPlayers`, optional network emulation (`emulationProfile` or `minLatencyMs`/`maxLatencyMs`/`packetLossPercent`), `determinismLogLevel` (1, 2 or 3) and `warmupSeconds`.

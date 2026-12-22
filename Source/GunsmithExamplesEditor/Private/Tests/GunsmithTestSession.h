@@ -121,6 +121,9 @@ private:
 	static const TCHAR* GetPhaseName(EGunsmithTestPhase InPhase);
 	static FString GetNetModeName(const UWorld* World);
 	
+	static constexpr const TCHAR* OutputLogSettingsSection = TEXT("/Script/OutputLog.OutputLogSettings");
+	static constexpr const TCHAR* ClearOutputLogKey = TEXT("bEnableOutputLogClearOnPIE");
+	
 	static TUniquePtr<FGunsmithTestSession> Instance;
 	
 	FGunsmithTestLogCapture LogCapture;
@@ -145,6 +148,7 @@ private:
 	int32 PreviousLogLevel = 0;
 	bool bPreviousThrottle = true;
 	bool bPreviousFastWidgetPath = false;
+	bool bPreviousClearOutputLog = false;
 	bool bSettingsChanged = false;
 };
 
