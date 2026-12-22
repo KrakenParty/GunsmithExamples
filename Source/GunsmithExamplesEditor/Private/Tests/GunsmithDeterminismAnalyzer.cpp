@@ -18,7 +18,7 @@ FGunsmithDeterminismOptions FGunsmithDeterminismAnalyzer::MakeOptions(int32 MaxD
 		TEXT("RollbackFrame,RollbackQueue,RollbackStart,HitboxDrawn,HitboxRewind,ResimStart,ResimRequest,ResimBubble,ResimBounds,MassRestore,")
 		TEXT("RepBodyState,RepBodyContacts,RepBody,RestSnap,ServerRest,ImpulseDrop,ImpulseReplay,ImpulseQueue,Correction,CorrectionSent,CorrectionOk,")
 		TEXT("CorrectionLost,CorrectionLate,CorrectionResim,LateCue,LateCueResim,LateCueMoved,LateCueNoResim,BodyRestore,ProjForwardSim,")
-		TEXT("DamageRestore,DamageSkip,DamageQueue,ReconcileInput,Reconcile,BackendOrder,CharLaunchQueue"));
+		TEXT("DamageRestore,DamageSkip,DamageQueue,ReconcileInput,Reconcile,BackendOrder,CharLaunchQueue,AnimInputs,AnimPose"));
 	AddList(Options.SkippedStages, ExtraSkippedStages);
 	
 	// Fields that describe the local timeline or role rather than the result. Stage.Field ignores a field in one stage
