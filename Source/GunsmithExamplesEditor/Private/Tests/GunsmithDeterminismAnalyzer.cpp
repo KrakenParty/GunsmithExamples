@@ -16,7 +16,7 @@ FGunsmithDeterminismOptions FGunsmithDeterminismAnalyzer::MakeOptions(int32 MaxD
 	
 	// Stages that only one side logs, or that describe how a side caught up rather than what it simulated
 	AddList(Options.SkippedStages, TEXT("CueQueue,CueDispatch,CueDispatchSim,CueResimSkip,Restore,RestoreSkip,")
-		TEXT("RollbackFrame,RollbackQueue,RollbackStart,HitboxDrawn,HitboxRewind,ResimStart,ResimRequest,ResimBubble,ResimBounds,MassRestore,")
+		TEXT("RollbackFrame,RollbackQueue,PoseNotReady,RollbackStart,HitboxDrawn,HitboxRewind,ResimStart,ResimRequest,ResimBubble,ResimBounds,MassRestore,")
 		TEXT("RepBodyState,RepBodyContacts,RepBody,RestSnap,ServerRest,ImpulseDrop,ImpulseReplay,ImpulseQueue,Correction,CorrectionSent,CorrectionOk,")
 		TEXT("CorrectionLost,CorrectionLate,CorrectionResim,LateCue,LateCueResim,LateCueMoved,LateCueNoResim,BodyRestore,ProjForwardSim,")
 		TEXT("DamageRestore,DamageSkip,DamageQueue,ReconcileInput,Reconcile,AlteredInput,ShotUnconfirmed,ShotAdded,ShotMoved,ShotCancelled,BackendOrder,CharLaunchQueue,AnimInputs,AnimPose,AnimState"));
