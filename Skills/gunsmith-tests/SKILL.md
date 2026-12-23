@@ -15,7 +15,7 @@ D:\Dev\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe "C:\Dev\Gunsmith\GunsmithEx
 
 While PIE loads, calls can return "slow task". Retry them.
 
-Starting a test clears the editor's Output Log, as its old lines slow down every later test. The log file in `Saved/Logs` keeps them.
+Starting a test clears the editor's Output Log, as its old lines slow down every later test. The log file in `Saved/Logs` keeps them. The determinism lines of a test only go to its `logDirectory`, as writing them to the editor's log slowed the game down enough to cause divergences.
 
 ## Workflow
 
@@ -72,7 +72,8 @@ PIE instance 0 is the server (the listen server's own player) and its log net is
 - Expected differences: a `SimulatedPredicted` + `ForwardSimulate` projectile (the rocket) runs its hit effects everywhere except on the shooter. Its lines have `ServerApplied=1`, and the report accepts `Applies=0` and `Impulses=0` on the shooter's client for them. The server's `RadialOverlap`, `RadialVictim` and `Impulse` lines from those hits are counted as `serverOnly` in the client's summary instead of as divergences.
 - Values are compared exactly. Don't add tolerances without asking the user.
 - Actor names are mapped to the same name on both sides: `Class@P<PlayerId>` for pawns, `Class@G<NetGUID>` for other replicated actors (`Class@H<NetRefHandle>` when Iris is on), and the class name for an actor that is the only one of its class in a world.
-- `logDirectory` (`Saved/Gunsmith/Tests/<timestamp>`) holds one log per net, sorted by frame, for grepping the lines around a divergence.
+- `logDirectory` (`Saved/Gunsmith/Tests/<timestamp>`) holds one log per net, sorted by frame, for grepping the lines around a divergence. `Timeline.log` has every line in the order it was logged, with its time and engine frame.
+- To test recovery from a stall, add script steps that run `t.MaxFPS 8` and then `t.MaxFPS 0` about 1.5 s later. Always include the second one, as the cap stays on after the test.
 
 ## Live Coding
 

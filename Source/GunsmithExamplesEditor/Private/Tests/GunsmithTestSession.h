@@ -30,6 +30,9 @@ public:
 	void Reset();
 	TArray<FString> GetDeterminismLines() const;
 	int32 GetNumDeterminismLines() const;
+	
+	// Writes every line in the order it was logged, with its time and engine frame
+	void WriteTimeline(const FString& Directory) const;
 	void GetProblems(int32& OutWarnings, int32& OutErrors, TArray<FString>& OutProblems) const;
 
 private:
@@ -37,6 +40,7 @@ private:
 	
 	mutable FCriticalSection Lock;
 	TArray<FString> DeterminismLines;
+	TArray<TPair<double, uint64>> DeterminismLineTimes;
 	TArray<FString> Problems;
 	int32 NumWarnings = 0;
 	int32 NumErrors = 0;

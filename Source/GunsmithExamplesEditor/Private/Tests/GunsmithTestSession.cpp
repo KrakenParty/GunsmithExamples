@@ -21,6 +21,7 @@
 #include "HAL/IConsoleManager.h"
 #include "InputAction.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Net/Iris/ReplicationSystem/EngineReplicationBridge.h"
@@ -38,6 +39,7 @@ void FGunsmithTestLogCapture::Serialize(const TCHAR* Message, ELogVerbosity::Typ
 	{
 		FScopeLock ScopeLock(&Lock);
 		DeterminismLines.Emplace(Message);
+		DeterminismLineTimes.Emplace(FPlatformTime::Seconds(), GFrameCounter);
 		return;
 	}
 	
@@ -59,6 +61,7 @@ void FGunsmithTestLogCapture::Reset()
 {
 	FScopeLock ScopeLock(&Lock);
 	DeterminismLines.Reset();
+	DeterminismLineTimes.Reset();
 	Problems.Reset();
 	NumWarnings = 0;
 	NumErrors = 0;
@@ -74,6 +77,29 @@ int32 FGunsmithTestLogCapture::GetNumDeterminismLines() const
 {
 	FScopeLock ScopeLock(&Lock);
 	return DeterminismLines.Num();
+}
+
+void FGunsmithTestLogCapture::WriteTimeline(const FString& Directory) const
+{
+	FScopeLock ScopeLock(&Lock);
+	if (DeterminismLines.IsEmpty())
+	{
+		return;
+	}
+	
+	const FDateTime Now = FDateTime::Now();
+	const double Seconds = FPlatformTime::Seconds();
+	
+	TArray<FString> Lines;
+	Lines.Reserve(DeterminismLines.Num());
+	for (int32 Index = 0; Index < DeterminismLines.Num(); Index++)
+	{
+		const TPair<double, uint64>& Time = DeterminismLineTimes[Index];
+		const FDateTime Date = Now - FTimespan::FromSeconds(Seconds - Time.Key);
+		Lines.Add(FString::Printf(TEXT("[%s][%3llu]%s: %s"), *Date.ToString(TEXT("%Y.%m.%d-%H.%M.%S:%s")), Time.Value % 1000, *LogGunsmithDeterminism.GetCategoryName().ToString(), *DeterminismLines[Index]));
+	}
+	
+	FFileHelper::SaveStringArrayToFile(Lines, *FPaths::Combine(Directory, TEXT("Timeline.log")));
 }
 
 void FGunsmithTestLogCapture::GetProblems(int32& OutWarnings, int32& OutErrors, TArray<FString>& OutProblems) const
@@ -200,6 +226,7 @@ bool FGunsmithTestSession::Start(const FGunsmithTestStartParams& Params, FString
 	bSettingsChanged = true;
 	
 	GLog->AddOutputDevice(&LogCapture);
+	FGSDeterminismLog::SetOutputDevice(&LogCapture);
 	TickerHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this, &FGunsmithTestSession::Tick));
 	PrePIEEndedHandle = FEditorDelegates::PrePIEEnded.AddRaw(this, &FGunsmithTestSession::OnPrePIEEnded);
 	EndPIEHandle = FEditorDelegates::EndPIE.AddRaw(this, &FGunsmithTestSession::OnEndPIE);
@@ -681,6 +708,9 @@ void FGunsmithTestSession::Finish(const FString& Message)
 	
 	StopAllSteps();
 	RestoreSettings();
+	
+	FGSDeterminismLog::SetOutputDevice(nullptr);
+	LogCapture.WriteTimeline(LogDirectory);
 	
 	if (GLog)
 	{
