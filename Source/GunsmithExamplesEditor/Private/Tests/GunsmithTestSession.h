@@ -54,6 +54,8 @@ struct FGunsmithTestStartParams
 	int32 PacketLoss = 0;
 	int32 LostInputFrames = 0;
 	int32 LostInputPeriod = 60;
+	// 0 uses the project settings
+	int32 SimulationRate = 0;
 	int32 DeterminismLogLevel = 1;
 	float WarmupSeconds = 2.0f;
 };
@@ -155,6 +157,8 @@ private:
 	uint64 LastNameRefreshFrame = 0;
 	int32 PreviousLogLevel = 0;
 	bool bPreviousThrottle = true;
+	float PreviousPhysicsStep = 0.0f;
+	int32 PreviousFixedTickRate = 0;
 	bool bPreviousFastWidgetPath = false;
 	bool bPreviousClearOutputLog = false;
 	bool bSettingsChanged = false;

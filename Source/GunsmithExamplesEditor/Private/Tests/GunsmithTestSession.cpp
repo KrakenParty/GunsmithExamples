@@ -25,6 +25,8 @@
 #include "Misc/Paths.h"
 #include "Net/Iris/ReplicationSystem/EngineReplicationBridge.h"
 #include "Net/Iris/ReplicationSystem/ReplicationSystemUtil.h"
+#include "NetworkPredictionSettings.h"
+#include "PhysicsEngine/PhysicsSettings.h"
 #include "PlayInEditorDataTypes.h"
 #include "World/GSWorldStateSubsystem.h"
 
@@ -171,6 +173,17 @@ bool FGunsmithTestSession::Start(const FGunsmithTestStartParams& Params, FString
 	UEditorPerformanceSettings* PerformanceSettings = GetMutableDefault<UEditorPerformanceSettings>();
 	bPreviousThrottle = PerformanceSettings->bThrottleCPUWhenNotForeground;
 	PerformanceSettings->bThrottleCPUWhenNotForeground = false;
+	
+	// Each world reads these when it's created
+	UPhysicsSettings* PhysicsSettings = GetMutableDefault<UPhysicsSettings>();
+	FNetworkPredictionSettings& PredictionSettings = GetMutableDefault<UNetworkPredictionSettingsObject>()->Settings;
+	PreviousPhysicsStep = PhysicsSettings->AsyncFixedTimeStepSize;
+	PreviousFixedTickRate = PredictionSettings.FixedTickFrameRate;
+	if (Params.SimulationRate > 0)
+	{
+		PhysicsSettings->AsyncFixedTimeStepSize = 1.0f / Params.SimulationRate;
+		PredictionSettings.FixedTickFrameRate = Params.SimulationRate;
+	}
 	
 	// Otherwise every frame searches the whole editor UI for each game viewport, which gets slower with every session
 	if (IConsoleVariable* FastWidgetPathVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("Slate.EnableFastWidgetPath")))
@@ -723,6 +736,8 @@ void FGunsmithTestSession::RestoreSettings()
 	}
 	
 	GetMutableDefault<UEditorPerformanceSettings>()->bThrottleCPUWhenNotForeground = bPreviousThrottle;
+	GetMutableDefault<UPhysicsSettings>()->AsyncFixedTimeStepSize = PreviousPhysicsStep;
+	GetMutableDefault<UNetworkPredictionSettingsObject>()->Settings.FixedTickFrameRate = PreviousFixedTickRate;
 }
 
 void FGunsmithTestSession::AddMessage(const FString& Message)
