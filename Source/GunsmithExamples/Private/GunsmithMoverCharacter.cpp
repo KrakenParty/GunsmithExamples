@@ -554,7 +554,8 @@ FRotator AGunsmithMoverCharacter::GetBaseAimRotation() const
 	}
 #endif
 	
-	if (IsLocallyControlled() && IsValid(ShootingComponent))
+	// The parent returns the rotation of the frame being posed
+	if (IsLocallyControlled() && IsValid(ShootingComponent) && !UGSSkeletalMeshComponent::FindAnimationInputs(this))
 	{
 		return LookRotation + CurrentRecoilRotation;		
 	}
