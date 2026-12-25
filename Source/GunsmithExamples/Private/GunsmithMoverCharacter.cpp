@@ -960,7 +960,7 @@ FRotator AGunsmithMoverCharacter::GetAuthoritativeAimRotation() const
 
 		// Shoot from the camera location. This may need to change in some cases?
 		APlayerController* PC = Cast<APlayerController>(Controller);
-		if (TargetPawn && PC->PlayerCameraManager)
+		if (TargetPawn && PC && PC->PlayerCameraManager)
 		{
 			FVector TargetLocation = TargetPawn->GetActorLocation();
 			TargetLocation.Z += TargetPawn->GetDefaultHalfHeight() / 2;
