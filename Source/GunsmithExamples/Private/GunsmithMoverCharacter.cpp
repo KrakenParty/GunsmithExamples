@@ -1000,14 +1000,12 @@ void AGunsmithMoverCharacter::OnDeath(UGSHealthComponent* AffectedHealthComponen
 	
 	if (RagdollImpulseBone.IsValid() && Mesh)
 	{
+		// The frame is sent with the damage, so every machine picks the same montage and ragdoll delay
+		const FRandomStream DeathStream(DamageRecord.Frame);
 		if (DeathMontages.Num() > 0)
 		{
-			UAnimMontage* RandomMontage = DeathMontages[FMath::RandRange(0, DeathMontages.Num() - 1)];
-			
-			if (UAnimInstance* AnimInstance = Mesh->GetAnimInstance())
-			{			
-				AnimInstance->Montage_Play(RandomMontage);
-			}
+			UAnimMontage* RandomMontage = DeathMontages[DeathStream.RandRange(0, DeathMontages.Num() - 1)];
+			Mesh->PlaySimulationMontage(RandomMontage, AffectedHealthComponent ? DamageRecord.Frame : INDEX_NONE);
 		}
 
 		// Delay ragdoll before applying
@@ -1023,7 +1021,7 @@ void AGunsmithMoverCharacter::OnDeath(UGSHealthComponent* AffectedHealthComponen
 			const FVector Velocity = GetVelocity();
 			const FVector Impulse = Velocity + (Velocity.GetSafeNormal() * RagdollImpulseStrength);
 			Mesh->AddImpulse(Impulse, RagdollImpulseBone, true);
-		}), FMath::RandRange(0.1f, 0.6f), false);
+		}), DeathStream.FRandRange(0.1f, 0.6f), false);
 	}
 
 	if (DeathTimeBeforeDestroy > 0.0f)
