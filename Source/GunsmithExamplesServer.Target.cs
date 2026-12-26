@@ -7,6 +7,7 @@ public class GunsmithExamplesServerTarget : TargetRules
 	public GunsmithExamplesServerTarget(TargetInfo Target) : base(Target)
 	{
 		Type = TargetType.Server;
+		bWithPushModel = true;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
 		ExtraModuleNames.Add("GunsmithExamples");
