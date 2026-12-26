@@ -112,8 +112,6 @@ private:
 	static constexpr double ProjectileTimeoutSeconds = 10.0;
 	// Gives the effects of the last projectile time to reach every client
 	static constexpr double ProjectileSettleSeconds = 0.5;
-	static constexpr int32 NumBotsPerRow = 10;
-	static constexpr float BotSpacing = 200.0f;
 	
 	bool Tick(float DeltaTime);
 	void UpdateScript();

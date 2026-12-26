@@ -1,0 +1,219 @@
+// Copyright Kraken Party Limited. All Rights Reserved.
+
+#include "Game/Tests/GunsmithPerformanceTestSubsystem.h"
+
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "GunsmithMoverCharacter.h"
+#include "HAL/PlatformMisc.h"
+#include "HAL/PlatformProcess.h"
+#include "HAL/PlatformTime.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "World/GSWorldStateSubsystem.h"
+
+bool UGunsmithPerformanceTestSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+#if !UE_BUILD_SHIPPING
+	FString Name;
+	const UWorld* World = Cast<UWorld>(Outer);
+	return Super::ShouldCreateSubsystem(Outer) && World && World->IsGameWorld() && FParse::Value(FCommandLine::Get(), TEXT("GunsmithPerfTest="), Name);
+#else
+	return false;
+#endif
+}
+
+void UGunsmithPerformanceTestSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	
+	const TCHAR* CommandLine = FCommandLine::Get();
+	FParse::Value(CommandLine, TEXT("GunsmithPerfTest="), TestName);
+	FParse::Value(CommandLine, TEXT("PerfBots="), NumBots);
+	FParse::Value(CommandLine, TEXT("PerfPlayers="), NumPlayers);
+	FParse::Value(CommandLine, TEXT("PerfWarmup="), WarmupSeconds);
+	FParse::Value(CommandLine, TEXT("PerfSeconds="), RecordSeconds);
+}
+
+TStatId UGunsmithPerformanceTestSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UGunsmithPerformanceTestSubsystem, STATGROUP_Tickables);
+}
+
+void UGunsmithPerformanceTestSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	
+#if !UE_BUILD_SHIPPING
+	UWorld* World = GetWorld();
+	const double Now = FPlatformTime::Seconds();
+	const bool bIsClient = World->GetNetMode() == NM_Client;
+	
+	if (FinishTime > 0.0)
+	{
+		// Clients would be disconnected before they finish if the server left first
+		if (bIsClient || CountPlayersWithPawns() == 0 || World->GetNetMode() != NM_DedicatedServer || Now - FinishTime > TimeoutSeconds)
+		{
+			FPlatformMisc::RequestExit(false);
+		}
+		return;
+	}
+	
+	if (ReadyTime <= 0.0)
+	{
+		if (CountPlayersWithPawns() < (bIsClient ? 1 : NumPlayers))
+		{
+			return;
+		}
+		
+		if (!bHasSpawnedBots)
+		{
+			bHasSpawnedBots = true;
+			FirstPawnTime = Now;
+			
+			if (!bIsClient)
+			{
+				SpawnBots(World, NumBots);
+			}
+			
+			for (TActorIterator<AGunsmithMoverCharacter> It(World); It; ++It)
+			{
+				if (It->IsPlayerControlled() && It->IsLocallyControlled())
+				{
+					It->EnableDebugMovement(1);
+				}
+			}
+		}
+		
+		if (CountCharacters(false) >= NumPlayers + NumBots || Now - FirstPawnTime > TimeoutSeconds)
+		{
+			ReadyTime = Now;
+		}
+		return;
+	}
+	
+	if (Now - ReadyTime < WarmupSeconds)
+	{
+		return;
+	}
+	
+	RecordFrame();
+	
+	if (Now - RecordStartTime >= RecordSeconds)
+	{
+		SaveReport();
+		FinishTime = Now;
+	}
+#endif
+}
+
+int32 UGunsmithPerformanceTestSubsystem::SpawnBots(UWorld* World, int32 NumToSpawn)
+{
+	int32 NumSpawned = 0;
+	
+#if !UE_BUILD_SHIPPING
+	const APlayerController* PlayerController = World ? World->GetFirstPlayerController() : nullptr;
+	const AGunsmithMoverCharacter* Player = PlayerController ? Cast<AGunsmithMoverCharacter>(PlayerController->GetPawn()) : nullptr;
+	if (!Player)
+	{
+		return 0;
+	}
+	
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	
+	for (int32 Index = 0; Index < NumToSpawn; Index++)
+	{
+		const float Row = static_cast<float>(Index / NumBotsPerRow) + 1.5f;
+		const float Column = static_cast<float>(Index % NumBotsPerRow) - (NumBotsPerRow - 1) * 0.5f;
+		const FVector Location = Player->GetActorLocation() + FVector(Row, Column, 0.0f) * BotSpacing;
+		if (AGunsmithMoverCharacter* Bot = World->SpawnActor<AGunsmithMoverCharacter>(Player->GetClass(), Location, FRotator::ZeroRotator, SpawnParams))
+		{
+			Bot->SpawnDefaultController();
+			Bot->EnableDebugMovement(1);
+			NumSpawned++;
+		}
+	}
+#endif
+	
+	return NumSpawned;
+}
+
+void UGunsmithPerformanceTestSubsystem::RecordFrame()
+{
+	const double Now = FPlatformTime::Seconds();
+	if (RecordStartTime <= 0.0)
+	{
+		RecordStartTime = Now;
+		LastFrameTime = Now;
+		StartSimulationFrame = GetSimulationFrame();
+		return;
+	}
+	
+	const double FrameTime = Now - LastFrameTime;
+	LastFrameTime = Now;
+	FrameTimes.Add(static_cast<float>(FrameTime * 1000.0));
+	// Leaves out the time spent waiting for the frame rate limit
+	BusyTimes.Add(static_cast<float>(FMath::Max(FrameTime - FApp::GetIdleTime(), 0.0) * 1000.0));
+	NumMovingCharacters = FMath::Max(NumMovingCharacters, CountCharacters(true));
+}
+
+void UGunsmithPerformanceTestSubsystem::SaveReport() const
+{
+	auto Summarize = [](TArray<float> Times)
+	{
+		if (Times.IsEmpty())
+		{
+			return FString(TEXT("{}"));
+		}
+		
+		Times.Sort();
+		double Total = 0.0;
+		for (const float Time : Times)
+		{
+			Total += Time;
+		}
+		return FString::Printf(TEXT("{ \"average\": %.2f, \"median\": %.2f, \"p95\": %.2f, \"max\": %.2f }"), Total / Times.Num(), Times[Times.Num() / 2], Times[(Times.Num() - 1) * 95 / 100], Times.Last());
+	};
+	
+	const double Seconds = LastFrameTime - RecordStartTime;
+	const ENetMode NetMode = GetWorld()->GetNetMode();
+	const TCHAR* Role = NetMode == NM_Client ? TEXT("Client") : NetMode == NM_DedicatedServer ? TEXT("Server") : NetMode == NM_ListenServer ? TEXT("Host") : TEXT("Standalone");
+	const int32 NumSimulationFrames = GetSimulationFrame() - StartSimulationFrame;
+	
+	const FString Report = FString::Printf(TEXT("{\n\t\"name\": \"%s\",\n\t\"role\": \"%s\",\n\t\"seconds\": %.2f,\n\t\"framesPerSecond\": %.2f,\n\t\"simulationFramesPerSecond\": %.2f,\n\t\"characters\": %d,\n\t\"movingCharacters\": %d,\n\t\"frameMs\": %s,\n\t\"busyMs\": %s\n}\n"),
+		*TestName, Role, Seconds, FrameTimes.Num() / Seconds, NumSimulationFrames / Seconds, CountCharacters(false), NumMovingCharacters, *Summarize(FrameTimes), *Summarize(BusyTimes));
+	
+	const FString FileName = FString::Printf(TEXT("%s_%s_%u.json"), *TestName, Role, FPlatformProcess::GetCurrentProcessId());
+	FFileHelper::SaveStringToFile(Report, *(FPaths::ProjectSavedDir() / TEXT("Gunsmith/Performance") / FileName));
+}
+
+int32 UGunsmithPerformanceTestSubsystem::CountCharacters(bool bOnlyMoving) const
+{
+	int32 Count = 0;
+	for (TActorIterator<AGunsmithMoverCharacter> It(GetWorld()); It; ++It)
+	{
+		Count += !bOnlyMoving || !It->GetVelocity().IsNearlyZero(1.0) ? 1 : 0;
+	}
+	return Count;
+}
+
+int32 UGunsmithPerformanceTestSubsystem::CountPlayersWithPawns() const
+{
+	int32 Count = 0;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		Count += It->IsValid() && (*It)->GetPawn() ? 1 : 0;
+	}
+	return Count;
+}
+
+int32 UGunsmithPerformanceTestSubsystem::GetSimulationFrame() const
+{
+	const UGSWorldStateSubsystem* WorldState = GetWorld()->GetSubsystem<UGSWorldStateSubsystem>();
+	return WorldState ? WorldState->GetCurrentSimulationFrameIndex().ServerFrame : 0;
+}

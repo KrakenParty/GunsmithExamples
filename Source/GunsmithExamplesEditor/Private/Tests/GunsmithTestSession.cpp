@@ -15,6 +15,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "EnhancedInputSubsystems.h"
+#include "Game/Tests/GunsmithPerformanceTestSubsystem.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -650,39 +651,10 @@ bool FGunsmithTestSession::ArePlayersReady() const
 
 void FGunsmithTestSession::SpawnBots(UWorld* ServerWorld)
 {
-	if (!ServerWorld || StartParams.NumBots <= 0)
-	{
-		return;
-	}
-	
-	const APlayerController* PlayerController = ServerWorld->GetFirstPlayerController();
-	const AGunsmithMoverCharacter* Player = PlayerController ? Cast<AGunsmithMoverCharacter>(PlayerController->GetPawn()) : nullptr;
-	if (!Player)
-	{
-		AddMessage(TEXT("Bots couldn't be spawned, as the first player isn't a GunsmithMoverCharacter"));
-		return;
-	}
-	
-	FActorSpawnParameters SpawnParams;
-	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	
-	int32 NumSpawned = 0;
-	for (int32 Index = 0; Index < StartParams.NumBots; Index++)
-	{
-		const float Row = static_cast<float>(Index / NumBotsPerRow) + 1.5f;
-		const float Column = static_cast<float>(Index % NumBotsPerRow) - (NumBotsPerRow - 1) * 0.5f;
-		const FVector Location = Player->GetActorLocation() + FVector(Row, Column, 0.0f) * BotSpacing;
-		if (AGunsmithMoverCharacter* Bot = ServerWorld->SpawnActor<AGunsmithMoverCharacter>(Player->GetClass(), Location, FRotator::ZeroRotator, SpawnParams))
-		{
-			Bot->SpawnDefaultController();
-			Bot->EnableDebugMovement(1);
-			NumSpawned++;
-		}
-	}
-	
+	const int32 NumSpawned = StartParams.NumBots > 0 ? UGunsmithPerformanceTestSubsystem::SpawnBots(ServerWorld, StartParams.NumBots) : 0;
 	if (NumSpawned < StartParams.NumBots)
 	{
-		AddMessage(FString::Printf(TEXT("Only %d of %d bots were spawned"), NumSpawned, StartParams.NumBots));
+		AddMessage(FString::Printf(TEXT("Only %d of %d bots were spawned. The first player has to be a GunsmithMoverCharacter"), NumSpawned, StartParams.NumBots));
 	}
 }
 

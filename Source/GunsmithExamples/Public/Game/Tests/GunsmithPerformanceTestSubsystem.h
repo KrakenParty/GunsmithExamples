@@ -1,0 +1,59 @@
+// Copyright Kraken Party Limited. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "GunsmithPerformanceTestSubsystem.generated.h"
+
+class AGunsmithMoverCharacter;
+
+/*
+ *	Measures how long frames take with lots of moving characters, so that packaged builds can be profiled. Use Tools/Local/RunPerformanceTest.ps1 to start it.
+ *	Runs when -GunsmithPerfTest=Name is on the command line of the server and each client, then saves a report and quits
+ */
+UCLASS()
+class GUNSMITHEXAMPLES_API UGunsmithPerformanceTestSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	// UTickableWorldSubsystem Begin
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+	// UTickableWorldSubsystem End
+	
+	// Spawns AI characters that walk left and right in front of the first player. Returns how many were spawned
+	static int32 SpawnBots(UWorld* World, int32 NumToSpawn);
+
+private:
+	static constexpr int32 NumBotsPerRow = 10;
+	static constexpr float BotSpacing = 200.0f;
+	// How long to wait for every character, or for clients to leave the server at the end
+	static constexpr double TimeoutSeconds = 60.0;
+	
+	void RecordFrame();
+	void SaveReport() const;
+	int32 CountCharacters(bool bOnlyMoving) const;
+	int32 CountPlayersWithPawns() const;
+	int32 GetSimulationFrame() const;
+	
+	FString TestName;
+	int32 NumBots = 50;
+	int32 NumPlayers = 1;
+	float WarmupSeconds = 10.0f;
+	float RecordSeconds = 20.0f;
+	
+	TArray<float> FrameTimes;
+	TArray<float> BusyTimes;
+	double FirstPawnTime = 0.0;
+	double ReadyTime = 0.0;
+	double RecordStartTime = 0.0;
+	double LastFrameTime = 0.0;
+	double FinishTime = 0.0;
+	int32 StartSimulationFrame = 0;
+	int32 NumMovingCharacters = 0;
+	bool bHasSpawnedBots = false;
+};
