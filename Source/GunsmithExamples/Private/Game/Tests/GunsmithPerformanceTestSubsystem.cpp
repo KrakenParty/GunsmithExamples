@@ -2,6 +2,8 @@
 
 #include "Game/Tests/GunsmithPerformanceTestSubsystem.h"
 
+#include "Engine/NetConnection.h"
+#include "Engine/NetDriver.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -14,6 +16,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "World/GSWorldStateSubsystem.h"
 
 bool UGunsmithPerformanceTestSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -55,6 +58,13 @@ void UGunsmithPerformanceTestSubsystem::Tick(float DeltaTime)
 	
 	if (FinishTime > 0.0)
 	{
+#if CSV_PROFILER
+		if (FCsvProfiler::Get()->IsCapturing() || FCsvProfiler::Get()->IsWritingFile())
+		{
+			return;
+		}
+#endif
+		
 		// Clients would be disconnected before they finish if the server left first
 		if (bIsClient || CountPlayersWithPawns() == 0 || World->GetNetMode() != NM_DedicatedServer || Now - FinishTime > TimeoutSeconds)
 		{
@@ -107,6 +117,12 @@ void UGunsmithPerformanceTestSubsystem::Tick(float DeltaTime)
 	{
 		SaveReport();
 		FinishTime = Now;
+#if CSV_PROFILER
+		if (FCsvProfiler::Get()->IsCapturing())
+		{
+			FCsvProfiler::Get()->EndCapture();
+		}
+#endif
 	}
 #endif
 }
@@ -151,6 +167,13 @@ void UGunsmithPerformanceTestSubsystem::RecordFrame()
 		RecordStartTime = Now;
 		LastFrameTime = Now;
 		StartSimulationFrame = GetSimulationFrame();
+		StartNetworkTotals = GetNetworkTotals();
+#if CSV_PROFILER
+		if (FParse::Param(FCommandLine::Get(), TEXT("PerfCsv")))
+		{
+			FCsvProfiler::Get()->BeginCapture();
+		}
+#endif
 		return;
 	}
 	
@@ -185,8 +208,14 @@ void UGunsmithPerformanceTestSubsystem::SaveReport() const
 	const TCHAR* Role = NetMode == NM_Client ? TEXT("Client") : NetMode == NM_DedicatedServer ? TEXT("Server") : NetMode == NM_ListenServer ? TEXT("Host") : TEXT("Standalone");
 	const int32 NumSimulationFrames = GetSimulationFrame() - StartSimulationFrame;
 	
-	const FString Report = FString::Printf(TEXT("{\n\t\"name\": \"%s\",\n\t\"role\": \"%s\",\n\t\"seconds\": %.2f,\n\t\"framesPerSecond\": %.2f,\n\t\"simulationFramesPerSecond\": %.2f,\n\t\"characters\": %d,\n\t\"movingCharacters\": %d,\n\t\"frameMs\": %s,\n\t\"busyMs\": %s\n}\n"),
-		*TestName, Role, Seconds, FrameTimes.Num() / Seconds, NumSimulationFrames / Seconds, CountCharacters(), MovingCharacters.Num(), *Summarize(FrameTimes), *Summarize(BusyTimes));
+	const FGunsmithNetworkTotals Totals = GetNetworkTotals();
+	const double SecondsPerConnection = Seconds * FMath::Max(Totals.Connections, 1);
+	const FString Network = FString::Printf(TEXT("{ \"connections\": %d, \"sentKBps\": %.2f, \"receivedKBps\": %.2f, \"packetsPerSecond\": %.1f, \"packetsLost\": %lld, \"limitKBps\": %.0f }"),
+		Totals.Connections, (Totals.BytesSent - StartNetworkTotals.BytesSent) / SecondsPerConnection / 1000.0, (Totals.BytesReceived - StartNetworkTotals.BytesReceived) / SecondsPerConnection / 1000.0,
+		(Totals.PacketsSent - StartNetworkTotals.PacketsSent) / SecondsPerConnection, Totals.PacketsLost - StartNetworkTotals.PacketsLost, Totals.BytesPerSecondLimit / 1000.0);
+	
+	const FString Report = FString::Printf(TEXT("{\n\t\"name\": \"%s\",\n\t\"role\": \"%s\",\n\t\"seconds\": %.2f,\n\t\"framesPerSecond\": %.2f,\n\t\"simulationFramesPerSecond\": %.2f,\n\t\"characters\": %d,\n\t\"movingCharacters\": %d,\n\t\"frameMs\": %s,\n\t\"busyMs\": %s,\n\t\"network\": %s\n}\n"),
+		*TestName, Role, Seconds, FrameTimes.Num() / Seconds, NumSimulationFrames / Seconds, CountCharacters(), MovingCharacters.Num(), *Summarize(FrameTimes), *Summarize(BusyTimes), *Network);
 	
 	const FString FileName = FString::Printf(TEXT("%s_%s_%u.json"), *TestName, Role, FPlatformProcess::GetCurrentProcessId());
 	FFileHelper::SaveStringToFile(Report, *(FPaths::ProjectSavedDir() / TEXT("Gunsmith/Performance") / FileName));
@@ -228,4 +257,31 @@ int32 UGunsmithPerformanceTestSubsystem::GetSimulationFrame() const
 {
 	const UGSWorldStateSubsystem* WorldState = GetWorld()->GetSubsystem<UGSWorldStateSubsystem>();
 	return WorldState ? WorldState->GetCurrentSimulationFrameIndex().ServerFrame : 0;
+}
+
+FGunsmithNetworkTotals UGunsmithPerformanceTestSubsystem::GetNetworkTotals() const
+{
+	FGunsmithNetworkTotals Totals;
+	const UNetDriver* NetDriver = GetWorld()->GetNetDriver();
+	if (!NetDriver)
+	{
+		return Totals;
+	}
+	
+	TArray<UNetConnection*> Connections;
+	Connections.Append(NetDriver->ClientConnections);
+	Connections.Add(NetDriver->ServerConnection);
+	for (const UNetConnection* Connection : Connections)
+	{
+		if (Connection)
+		{
+			Totals.Connections++;
+			Totals.BytesSent += Connection->OutTotalBytes;
+			Totals.BytesReceived += Connection->InTotalBytes;
+			Totals.PacketsSent += Connection->OutTotalPackets;
+			Totals.PacketsLost += Connection->OutTotalPacketsLost;
+			Totals.BytesPerSecondLimit = Connection->CurrentNetSpeed;
+		}
+	}
+	return Totals;
 }

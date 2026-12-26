@@ -8,8 +8,19 @@
 
 class AGunsmithMoverCharacter;
 
+// Totals for every connection of this machine
+struct FGunsmithNetworkTotals
+{
+	int32 Connections = 0;
+	int64 BytesSent = 0;
+	int64 BytesReceived = 0;
+	int64 PacketsSent = 0;
+	int64 PacketsLost = 0;
+	int32 BytesPerSecondLimit = 0;
+};
+
 /*
- *	Measures how long frames take with lots of moving characters, so that packaged builds can be profiled. Use Tools/Local/RunPerformanceTest.ps1 to start it.
+ *	Measures how long frames take and how much is sent with lots of moving characters, so that packaged builds can be profiled. Use Tools/Local/RunPerformanceTest.ps1 to start it.
  *	Runs when -GunsmithPerfTest=Name is on the command line of the server and each client, then saves a report and quits
  */
 UCLASS()
@@ -40,6 +51,7 @@ private:
 	int32 CountCharacters() const;
 	int32 CountPlayersWithPawns() const;
 	int32 GetSimulationFrame() const;
+	FGunsmithNetworkTotals GetNetworkTotals() const;
 	
 	FString TestName;
 	int32 NumBots = 50;
@@ -55,6 +67,7 @@ private:
 	double LastFrameTime = 0.0;
 	double FinishTime = 0.0;
 	int32 StartSimulationFrame = 0;
+	FGunsmithNetworkTotals StartNetworkTotals;
 	TMap<TWeakObjectPtr<AGunsmithMoverCharacter>, FVector> StartLocations;
 	TSet<TWeakObjectPtr<AGunsmithMoverCharacter>> MovingCharacters;
 	bool bHasSpawnedBots = false;
