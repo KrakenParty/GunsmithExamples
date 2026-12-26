@@ -85,6 +85,16 @@ bool UGunsmithClosestTargetBehavior::CanTargetActor_Implementation(const FGunsmi
 	// Is target visible (This is really naive)
 	FCollisionQueryParams QueryParams = CreateTraceParams(ShootingComponent->GetOwner());
 	QueryParams.AddIgnoredActor(PotentialTarget.TargetActor);
+	
+	// Other players never block the view, as dedicated servers may not have bodies for their meshes
+	if (const AGameStateBase* GameState = GetWorld()->GetGameState())
+	{
+		for (const APlayerState* Player : GameState->PlayerArray)
+		{
+			QueryParams.AddIgnoredActor(Player ? Player->GetPawn() : nullptr);
+		}
+	}
+	
 	const ECollisionChannel CollisionChannel = bOverrideCollisionChannel ? OverrideTraceCollisionChannel : UGSDeveloperSettings::Get()->DefaultTargetTraceCollisionChannel;
 	
 	TArray<FHitResult> HitResults;
