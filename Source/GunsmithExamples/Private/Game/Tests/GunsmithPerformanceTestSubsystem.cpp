@@ -16,6 +16,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Netcode/Backends/GSChaosSubsystem.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "World/GSWorldStateSubsystem.h"
 
@@ -40,6 +41,7 @@ void UGunsmithPerformanceTestSubsystem::Initialize(FSubsystemCollectionBase& Col
 	FParse::Value(CommandLine, TEXT("PerfPlayers="), NumPlayers);
 	FParse::Value(CommandLine, TEXT("PerfWarmup="), WarmupSeconds);
 	FParse::Value(CommandLine, TEXT("PerfSeconds="), RecordSeconds);
+	bShouldRecordPositions = FParse::Param(CommandLine, TEXT("PerfPositions"));
 }
 
 TStatId UGunsmithPerformanceTestSubsystem::GetStatId() const
@@ -182,6 +184,30 @@ void UGunsmithPerformanceTestSubsystem::RecordFrame()
 	// Leaves out the time spent waiting for the frame rate limit
 	BusyTimes.Add(static_cast<float>(FMath::Max(FrameTime - FApp::GetIdleTime(), 0.0) * 1000.0));
 	FindMovingCharacters();
+	RecordPositions();
+}
+
+void UGunsmithPerformanceTestSubsystem::RecordPositions()
+{
+	const UGSChaosSubsystem* ChaosSubsystem = bShouldRecordPositions ? GetWorld()->GetSubsystem<UGSChaosSubsystem>() : nullptr;
+	if (!ChaosSubsystem)
+	{
+		return;
+	}
+	
+	const double PresentationFrame = ChaosSubsystem->GetPresentationFrame();
+	for (TActorIterator<AGunsmithMoverCharacter> It(GetWorld()); It; ++It)
+	{
+		double Frame = PresentationFrame;
+		if (ChaosSubsystem->ShouldInterpolateActor(*It))
+		{
+			ChaosSubsystem->GetInterpolatedFrame(Frame);
+		}
+		
+		const FVector Location = It->GetActorLocation();
+		Positions += FString::Printf(TEXT("%.4f,%.3f,%.3f,%d,%s,%d,%.2f,%.2f,%.2f\n"), LastFrameTime - RecordStartTime, Frame, PresentationFrame, ChaosSubsystem->GetLatestReceivedFrame(),
+			*It->GetName(), static_cast<int32>(It->GetLocalRole()), Location.X, Location.Y, Location.Z);
+	}
 }
 
 void UGunsmithPerformanceTestSubsystem::SaveReport() const
@@ -216,8 +242,12 @@ void UGunsmithPerformanceTestSubsystem::SaveReport() const
 	const FString Report = FString::Printf(TEXT("{\n\t\"name\": \"%s\",\n\t\"role\": \"%s\",\n\t\"seconds\": %.2f,\n\t\"framesPerSecond\": %.2f,\n\t\"simulationFramesPerSecond\": %.2f,\n\t\"characters\": %d,\n\t\"movingCharacters\": %d,\n\t\"frameMs\": %s,\n\t\"busyMs\": %s,\n\t\"network\": %s\n}\n"),
 		*TestName, Role, Seconds, FrameTimes.Num() / Seconds, NumSimulationFrames / Seconds, CountCharacters(), MovingCharacters.Num(), *Summarize(FrameTimes), *Summarize(BusyTimes), *Network);
 	
-	const FString FileName = FString::Printf(TEXT("%s_%s_%u.json"), *TestName, Role, FPlatformProcess::GetCurrentProcessId());
-	FFileHelper::SaveStringToFile(Report, *(FPaths::ProjectSavedDir() / TEXT("Gunsmith/Performance") / FileName));
+	const FString FileName = FPaths::ProjectSavedDir() / TEXT("Gunsmith/Performance") / FString::Printf(TEXT("%s_%s_%u"), *TestName, Role, FPlatformProcess::GetCurrentProcessId());
+	FFileHelper::SaveStringToFile(Report, *(FileName + TEXT(".json")));
+	if (!Positions.IsEmpty())
+	{
+		FFileHelper::SaveStringToFile(TEXT("Time,Frame,PresentationFrame,LatestReceivedFrame,Character,Role,X,Y,Z\n") + Positions, *(FileName + TEXT("_Positions.csv")));
+	}
 }
 
 void UGunsmithPerformanceTestSubsystem::FindMovingCharacters()

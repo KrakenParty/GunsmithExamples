@@ -48,12 +48,16 @@ private:
 	void RecordFrame();
 	void SaveReport() const;
 	void FindMovingCharacters();
+	// Saves the frame that each character is shown at and where it is, so that what clients see can be compared to the server. Only used with -PerfPositions
+	void RecordPositions();
 	int32 CountCharacters() const;
 	int32 CountPlayersWithPawns() const;
 	int32 GetSimulationFrame() const;
 	FGunsmithNetworkTotals GetNetworkTotals() const;
 	
 	FString TestName;
+	FString Positions;
+	bool bShouldRecordPositions = false;
 	int32 NumBots = 50;
 	int32 NumPlayers = 1;
 	float WarmupSeconds = 10.0f;
