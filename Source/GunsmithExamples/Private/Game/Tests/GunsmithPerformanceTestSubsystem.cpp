@@ -89,7 +89,7 @@ void UGunsmithPerformanceTestSubsystem::Tick(float DeltaTime)
 			}
 		}
 		
-		if (CountCharacters(false) >= NumPlayers + NumBots || Now - FirstPawnTime > TimeoutSeconds)
+		if (CountCharacters() >= NumPlayers + NumBots || Now - FirstPawnTime > TimeoutSeconds)
 		{
 			ReadyTime = Now;
 		}
@@ -159,7 +159,7 @@ void UGunsmithPerformanceTestSubsystem::RecordFrame()
 	FrameTimes.Add(static_cast<float>(FrameTime * 1000.0));
 	// Leaves out the time spent waiting for the frame rate limit
 	BusyTimes.Add(static_cast<float>(FMath::Max(FrameTime - FApp::GetIdleTime(), 0.0) * 1000.0));
-	NumMovingCharacters = FMath::Max(NumMovingCharacters, CountCharacters(true));
+	FindMovingCharacters();
 }
 
 void UGunsmithPerformanceTestSubsystem::SaveReport() const
@@ -186,18 +186,30 @@ void UGunsmithPerformanceTestSubsystem::SaveReport() const
 	const int32 NumSimulationFrames = GetSimulationFrame() - StartSimulationFrame;
 	
 	const FString Report = FString::Printf(TEXT("{\n\t\"name\": \"%s\",\n\t\"role\": \"%s\",\n\t\"seconds\": %.2f,\n\t\"framesPerSecond\": %.2f,\n\t\"simulationFramesPerSecond\": %.2f,\n\t\"characters\": %d,\n\t\"movingCharacters\": %d,\n\t\"frameMs\": %s,\n\t\"busyMs\": %s\n}\n"),
-		*TestName, Role, Seconds, FrameTimes.Num() / Seconds, NumSimulationFrames / Seconds, CountCharacters(false), NumMovingCharacters, *Summarize(FrameTimes), *Summarize(BusyTimes));
+		*TestName, Role, Seconds, FrameTimes.Num() / Seconds, NumSimulationFrames / Seconds, CountCharacters(), MovingCharacters.Num(), *Summarize(FrameTimes), *Summarize(BusyTimes));
 	
 	const FString FileName = FString::Printf(TEXT("%s_%s_%u.json"), *TestName, Role, FPlatformProcess::GetCurrentProcessId());
 	FFileHelper::SaveStringToFile(Report, *(FPaths::ProjectSavedDir() / TEXT("Gunsmith/Performance") / FileName));
 }
 
-int32 UGunsmithPerformanceTestSubsystem::CountCharacters(bool bOnlyMoving) const
+void UGunsmithPerformanceTestSubsystem::FindMovingCharacters()
+{
+	for (TActorIterator<AGunsmithMoverCharacter> It(GetWorld()); It; ++It)
+	{
+		const FVector Location = It->GetActorLocation();
+		if (FVector::DistSquared(StartLocations.FindOrAdd(*It, Location), Location) > FMath::Square(10.0))
+		{
+			MovingCharacters.Add(*It);
+		}
+	}
+}
+
+int32 UGunsmithPerformanceTestSubsystem::CountCharacters() const
 {
 	int32 Count = 0;
 	for (TActorIterator<AGunsmithMoverCharacter> It(GetWorld()); It; ++It)
 	{
-		Count += !bOnlyMoving || !It->GetVelocity().IsNearlyZero(1.0) ? 1 : 0;
+		Count++;
 	}
 	return Count;
 }

@@ -36,7 +36,8 @@ private:
 	
 	void RecordFrame();
 	void SaveReport() const;
-	int32 CountCharacters(bool bOnlyMoving) const;
+	void FindMovingCharacters();
+	int32 CountCharacters() const;
 	int32 CountPlayersWithPawns() const;
 	int32 GetSimulationFrame() const;
 	
@@ -54,6 +55,7 @@ private:
 	double LastFrameTime = 0.0;
 	double FinishTime = 0.0;
 	int32 StartSimulationFrame = 0;
-	int32 NumMovingCharacters = 0;
+	TMap<TWeakObjectPtr<AGunsmithMoverCharacter>, FVector> StartLocations;
+	TSet<TWeakObjectPtr<AGunsmithMoverCharacter>> MovingCharacters;
 	bool bHasSpawnedBots = false;
 };
