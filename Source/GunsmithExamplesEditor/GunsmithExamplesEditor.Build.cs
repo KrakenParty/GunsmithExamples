@@ -26,7 +26,8 @@ public class GunsmithExamplesEditor : ModuleRules
                 "NetworkPrediction", 
                 "GunsmithEditor",
                 "EnhancedInput",
-                "PhysicsCore"
+                "PhysicsCore",
+                "TraceServices"
             }
         );
 
