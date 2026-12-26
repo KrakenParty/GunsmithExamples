@@ -4,6 +4,7 @@
 
 #if UE_VERSION_NEWER_THAN_OR_EQUAL(5, 8, 0)
 
+#include "Components/SkeletalMeshComponent.h"
 #include "Debug/GSDeterminismLog.h"
 #include "Editor.h"
 #include "Editor/EditorEngine.h"
@@ -18,8 +19,10 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "GunsmithDeterminismAnalyzer.h"
+#include "GunsmithMoverCharacter.h"
 #include "HAL/IConsoleManager.h"
 #include "InputAction.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
@@ -182,6 +185,7 @@ bool FGunsmithTestSession::Start(const FGunsmithTestStartParams& Params, FString
 	LocalActors.Reset();
 	LogCapture.Reset();
 	MotionRecorder.Reset();
+	NetworkRecorder.Reset();
 	ReadyGameTime = -1.0;
 	ScriptStartGameTime = -1.0;
 	ScriptTime = 0.0f;
@@ -216,6 +220,12 @@ bool FGunsmithTestSession::Start(const FGunsmithTestStartParams& Params, FString
 	{
 		bPreviousFastWidgetPath = FastWidgetPathVariable->GetBool();
 		FastWidgetPathVariable->Set(true, ECVF_SetByConsole);
+	}
+	
+	if (IConsoleVariable* DisableThrottlingVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("net.DisableBandwithThrottling")))
+	{
+		PreviousDisableThrottling = DisableThrottlingVariable->GetInt();
+		DisableThrottlingVariable->Set(Params.bLimitBandwidth ? PreviousDisableThrottling : 1, ECVF_SetByConsole);
 	}
 	
 	// Otherwise the output log keeps the lines of every session, and drawing them slows down each one after it
@@ -373,9 +383,14 @@ TArray<FGunsmithMotionSummary> FGunsmithTestSession::BuildMotionReport(float Max
 	return MotionRecorder.Summarize(MaxPositionJump, MaxRotationJump, ActorNames);
 }
 
+FGunsmithNetworkReport FGunsmithTestSession::BuildNetworkReport() const
+{
+	return NetworkRecorder.Summarize();
+}
+
 bool FGunsmithTestSession::Tick(float DeltaTime)
 {
-	const UWorld* ServerWorld = FindServerWorld();
+	UWorld* ServerWorld = FindServerWorld();
 	if (ServerWorld && ScriptStartGameTime >= 0.0)
 	{
 		ScriptTime = static_cast<float>(ServerWorld->GetTimeSeconds() - ScriptStartGameTime);
@@ -384,6 +399,11 @@ bool FGunsmithTestSession::Tick(float DeltaTime)
 	if ((Phase == EGunsmithTestPhase::WaitingForPlayers || Phase == EGunsmithTestPhase::Running) && GFrameCounter - LastNameRefreshFrame >= NameRefreshInterval)
 	{
 		RefreshActorNames();
+	}
+	
+	if (!StartParams.bUpdateAnimations)
+	{
+		StopAnimations();
 	}
 	
 	const double PhaseRealTime = FPlatformTime::Seconds() - PhaseStartRealTime;
@@ -409,6 +429,7 @@ bool FGunsmithTestSession::Tick(float DeltaTime)
 			}
 			
 			ReadyGameTime = ServerWorld ? ServerWorld->GetTimeSeconds() : 0.0;
+			SpawnBots(ServerWorld);
 		}
 		
 		if (ReadyGameTime >= 0.0 && (!ServerWorld || ServerWorld->GetTimeSeconds() - ReadyGameTime >= StartParams.WarmupSeconds))
@@ -417,10 +438,16 @@ bool FGunsmithTestSession::Tick(float DeltaTime)
 			SetLostInputs(StartParams.LostInputFrames, StartParams.LostInputPeriod);
 			ScriptStartGameTime = ServerWorld ? ServerWorld->GetTimeSeconds() : 0.0;
 			ScriptTime = 0.0f;
+			
+			for (const UWorld* World : GetPIEWorlds())
+			{
+				UGameplayStatics::SetGlobalTimeDilation(World, StartParams.TimeDilation);
+			}
 		}
 		break;
 	
 	case EGunsmithTestPhase::Running:
+		NetworkRecorder.RecordFrame(ServerWorld);
 		if (StopAfterSeconds <= 0.0f || ScriptTime < StopAfterSeconds)
 		{
 			UpdateScript();
@@ -621,6 +648,55 @@ bool FGunsmithTestSession::ArePlayersReady() const
 	return NumPlayersWithPawns >= StartParams.NumPlayers;
 }
 
+void FGunsmithTestSession::SpawnBots(UWorld* ServerWorld)
+{
+	if (!ServerWorld || StartParams.NumBots <= 0)
+	{
+		return;
+	}
+	
+	const APlayerController* PlayerController = ServerWorld->GetFirstPlayerController();
+	const AGunsmithMoverCharacter* Player = PlayerController ? Cast<AGunsmithMoverCharacter>(PlayerController->GetPawn()) : nullptr;
+	if (!Player)
+	{
+		AddMessage(TEXT("Bots couldn't be spawned, as the first player isn't a GunsmithMoverCharacter"));
+		return;
+	}
+	
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	
+	int32 NumSpawned = 0;
+	for (int32 Index = 0; Index < StartParams.NumBots; Index++)
+	{
+		const float Row = static_cast<float>(Index / NumBotsPerRow) + 1.5f;
+		const float Column = static_cast<float>(Index % NumBotsPerRow) - (NumBotsPerRow - 1) * 0.5f;
+		const FVector Location = Player->GetActorLocation() + FVector(Row, Column, 0.0f) * BotSpacing;
+		if (AGunsmithMoverCharacter* Bot = ServerWorld->SpawnActor<AGunsmithMoverCharacter>(Player->GetClass(), Location, FRotator::ZeroRotator, SpawnParams))
+		{
+			Bot->SpawnDefaultController();
+			Bot->EnableDebugMovement(1);
+			NumSpawned++;
+		}
+	}
+	
+	if (NumSpawned < StartParams.NumBots)
+	{
+		AddMessage(FString::Printf(TEXT("Only %d of %d bots were spawned"), NumSpawned, StartParams.NumBots));
+	}
+}
+
+void FGunsmithTestSession::StopAnimations()
+{
+	for (UWorld* World : GetPIEWorlds())
+	{
+		for (TActorIterator<AGunsmithMoverCharacter> It(World); It; ++It)
+		{
+			It->ForEachComponent<USkeletalMeshComponent>(false, [](USkeletalMeshComponent* Mesh) { Mesh->SetComponentTickEnabled(false); });
+		}
+	}
+}
+
 void FGunsmithTestSession::RefreshActorNames()
 {
 	LastNameRefreshFrame = GFrameCounter;
@@ -758,6 +834,11 @@ void FGunsmithTestSession::RestoreSettings()
 	if (IConsoleVariable* FastWidgetPathVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("Slate.EnableFastWidgetPath")))
 	{
 		FastWidgetPathVariable->Set(bPreviousFastWidgetPath, ECVF_SetByConsole);
+	}
+	
+	if (IConsoleVariable* DisableThrottlingVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("net.DisableBandwithThrottling")))
+	{
+		DisableThrottlingVariable->Set(PreviousDisableThrottling, ECVF_SetByConsole);
 	}
 	
 	if (GConfig)

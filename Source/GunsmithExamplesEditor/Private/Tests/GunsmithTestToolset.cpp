@@ -10,7 +10,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/PackageName.h"
 
-FGunsmithTestSessionStatus UGunsmithTestToolset::StartTestSession(const FString& Map, const FString& NetMode, int32 NumPlayers, const FString& EmulationProfile, int32 MinLatencyMs, int32 MaxLatencyMs, int32 PacketLossPercent, int32 DeterminismLogLevel, float WarmupSeconds, const FString& GameMode, int32 LostInputFrames, int32 LostInputPeriod, int32 SimulationRate)
+FGunsmithTestSessionStatus UGunsmithTestToolset::StartTestSession(const FString& Map, const FString& NetMode, int32 NumPlayers, const FString& EmulationProfile, int32 MinLatencyMs, int32 MaxLatencyMs, int32 PacketLossPercent, int32 DeterminismLogLevel, float WarmupSeconds, const FString& GameMode, int32 LostInputFrames, int32 LostInputPeriod, int32 SimulationRate, int32 NumBots, bool bUpdateAnimations, float TimeDilation, bool bLimitBandwidth)
 {
 	FGunsmithTestStartParams Params;
 	Params.Map = Map.TrimStartAndEnd();
@@ -22,6 +22,10 @@ FGunsmithTestSessionStatus UGunsmithTestToolset::StartTestSession(const FString&
 	Params.LostInputFrames = FMath::Max(LostInputFrames, 0);
 	Params.LostInputPeriod = FMath::Max(LostInputPeriod, 1);
 	Params.SimulationRate = FMath::Max(SimulationRate, 0);
+	Params.NumBots = FMath::Max(NumBots, 0);
+	Params.bUpdateAnimations = bUpdateAnimations;
+	Params.TimeDilation = FMath::Clamp(TimeDilation, 0.01f, 1.0f);
+	Params.bLimitBandwidth = bLimitBandwidth;
 	Params.DeterminismLogLevel = DeterminismLogLevel;
 	Params.WarmupSeconds = FMath::Max(WarmupSeconds, 0.0f);
 	
@@ -102,6 +106,11 @@ TArray<FGunsmithAnimationDifference> UGunsmithTestToolset::GetAnimationReport(in
 TArray<FGunsmithMotionSummary> UGunsmithTestToolset::GetMotionReport(float MaxPositionJump, float MaxRotationJump)
 {
 	return FGunsmithTestSession::Get().BuildMotionReport(MaxPositionJump, MaxRotationJump);
+}
+
+FGunsmithNetworkReport UGunsmithTestToolset::GetNetworkReport()
+{
+	return FGunsmithTestSession::Get().BuildNetworkReport();
 }
 
 void UGunsmithTestToolset::RaiseError(const FString& Message)

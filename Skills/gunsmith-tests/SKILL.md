@@ -1,6 +1,6 @@
 ---
 name: gunsmith-tests
-description: Run Gunsmith determinism tests in PIE through the GunsmithExamplesEditor MCP toolset and read the server vs client report.
+description: Run Gunsmith determinism, smoothness and bandwidth tests in PIE through the GunsmithExamplesEditor MCP toolset, with up to 50 or more characters, and read the reports.
 ---
 
 # Gunsmith determinism tests
@@ -47,6 +47,17 @@ PIE instance 0 is the server (the listen server's own player) and its log net is
 - `OnScreen` is the head relative to the camera, which is what the player sees. If it jumps while `Mesh` and `View` are smooth, the camera and the character aren't drawn at the same time.
 - With Network Prediction, `Body` always moves in whole steps. Use `Mesh`.
 - Every frame is written to `Motion.csv` in the test's log directory.
+
+## Bandwidth
+
+`GetNetworkReport` measures how much the server sent to each client while the script ran. Start the session with these options:
+
+- `numBots` spawns moving AI characters on the server, near the first player. Use `warmupSeconds` 6 or so with many bots. The count doesn't include the players.
+- `bUpdateAnimations` false stops character animation, which is slow with many characters and doesn't change what is sent. Don't use it for determinism, hit or animation tests.
+- `timeDilation` runs the script in slow motion. If `simulationFramesPerFrame` in the report is more than about 1, updates were sent together and the result is too low, so lower it. `0.12` works for 50 characters. Script times and `stopAfterSeconds` are in game time, so 3 seconds takes 25.
+- `bLimitBandwidth` false ignores the connection's limit. Always use it for this, then compare `kilobytesPerSecond` with `limitKilobytesPerSecond`. The limit applies to each rendered frame, so with it on a slow editor sends less than a real server would.
+
+For 50 characters: `L_TestGym_Chaos`, `DedicatedServer`, `numPlayers` 1, `numBots` 49, `simulationRate` 30, `packetLossPercent` 1, `determinismLogLevel` 0, `warmupSeconds` 6, `bUpdateAnimations` false, `timeDilation` 0.12, `bLimitBandwidth` false, a `Gunsmith.Debug.MoveCharacter 1` step and `stopAfterSeconds` 3. Results vary between runs, so alternate the settings being compared and run each at least 3 times.
 
 ## Useful console commands for steps
 

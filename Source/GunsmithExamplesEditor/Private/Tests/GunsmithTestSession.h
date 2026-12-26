@@ -9,6 +9,7 @@
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
 #include "GunsmithMotionRecorder.h"
+#include "GunsmithNetworkRecorder.h"
 #include "GunsmithTestTypes.h"
 #include "Misc/OutputDevice.h"
 #include "Settings/LevelEditorPlaySettings.h"
@@ -60,6 +61,10 @@ struct FGunsmithTestStartParams
 	int32 LostInputPeriod = 60;
 	// 0 uses the project settings
 	int32 SimulationRate = 0;
+	int32 NumBots = 0;
+	bool bUpdateAnimations = true;
+	bool bLimitBandwidth = true;
+	float TimeDilation = 1.0f;
 	int32 DeterminismLogLevel = 1;
 	float WarmupSeconds = 2.0f;
 };
@@ -99,6 +104,7 @@ public:
 	FGunsmithDeterminismReport BuildReport(const FGunsmithDeterminismOptions& Options);
 	TArray<FGunsmithAnimationDifference> BuildAnimationReport(int32 MaxDifferences, const FString& Filter, int32 FirstFrame);
 	TArray<FGunsmithMotionSummary> BuildMotionReport(float MaxPositionJump, float MaxRotationJump);
+	FGunsmithNetworkReport BuildNetworkReport() const;
 
 private:
 	static constexpr double PlayerTimeoutSeconds = 60.0;
@@ -106,6 +112,8 @@ private:
 	static constexpr double ProjectileTimeoutSeconds = 10.0;
 	// Gives the effects of the last projectile time to reach every client
 	static constexpr double ProjectileSettleSeconds = 0.5;
+	static constexpr int32 NumBotsPerRow = 10;
+	static constexpr float BotSpacing = 200.0f;
 	
 	bool Tick(float DeltaTime);
 	void UpdateScript();
@@ -115,6 +123,8 @@ private:
 	bool HaveProjectilesSettled(double GameTime);
 	bool ArePlayersReady() const;
 	void RefreshActorNames();
+	void SpawnBots(UWorld* ServerWorld);
+	static void StopAnimations();
 	void SetPhase(EGunsmithTestPhase NewPhase);
 	void Finish(const FString& Message);
 	void SetLostInputs(int32 LostFrames, int32 Period);
@@ -140,6 +150,7 @@ private:
 	
 	FGunsmithTestLogCapture LogCapture;
 	FGunsmithMotionRecorder MotionRecorder;
+	FGunsmithNetworkRecorder NetworkRecorder;
 	FGunsmithTestStartParams StartParams;
 	EGunsmithTestPhase Phase = EGunsmithTestPhase::Idle;
 	TArray<FGunsmithTestStepState> Steps;
@@ -164,6 +175,7 @@ private:
 	float PreviousPhysicsStep = 0.0f;
 	int32 PreviousFixedTickRate = 0;
 	bool bPreviousFastWidgetPath = false;
+	int32 PreviousDisableThrottling = 0;
 	bool bPreviousClearOutputLog = false;
 	bool bSettingsChanged = false;
 };

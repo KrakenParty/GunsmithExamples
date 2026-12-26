@@ -47,10 +47,16 @@ public:
 	 *   LostInputPeriod frames while the script runs. Unlike latency and packet loss, the same frames are lost every time.
 	 * @param LostInputPeriod Frames from the start of one group of lost inputs to the next.
 	 * @param SimulationRate Simulation frames per second for the session, for both Chaos and Network Prediction. 0 uses the project settings.
+	 * @param NumBots Moving AI characters to spawn on the server once every player is ready, near the first player. Give them time to settle with WarmupSeconds.
+	 * @param bUpdateAnimations False stops character animation on every machine, which doesn't change what is sent. Use it for GetNetworkReport with many bots.
+	 * @param TimeDilation Speed of the game while the script runs. With many bots, a low value such as 0.2 keeps the simulation to one step per frame,
+	 *   so that GetNetworkReport matches a game at full speed. Script times are in game time, so the test takes longer.
+	 * @param bLimitBandwidth False lets the server send more than each connection's limit. Use it for GetNetworkReport, as the limit
+	 *   applies to each rendered frame, so a slow editor sends less than a real server would.
 	 * @return The session status.
 	 */
 	UFUNCTION(meta = (AICallable, AIAccessMode = "Write"), Category = "Gunsmith|Tests")
-	static FGunsmithTestSessionStatus StartTestSession(const FString& Map = TEXT(""), const FString& NetMode = TEXT("ListenServer"), int32 NumPlayers = 2, const FString& EmulationProfile = TEXT(""), int32 MinLatencyMs = 0, int32 MaxLatencyMs = 0, int32 PacketLossPercent = 0, int32 DeterminismLogLevel = 1, float WarmupSeconds = 2.0f, const FString& GameMode = TEXT(""), int32 LostInputFrames = 0, int32 LostInputPeriod = 60, int32 SimulationRate = 0);
+	static FGunsmithTestSessionStatus StartTestSession(const FString& Map = TEXT(""), const FString& NetMode = TEXT("ListenServer"), int32 NumPlayers = 2, const FString& EmulationProfile = TEXT(""), int32 MinLatencyMs = 0, int32 MaxLatencyMs = 0, int32 PacketLossPercent = 0, int32 DeterminismLogLevel = 1, float WarmupSeconds = 2.0f, const FString& GameMode = TEXT(""), int32 LostInputFrames = 0, int32 LostInputPeriod = 60, int32 SimulationRate = 0, int32 NumBots = 0, bool bUpdateAnimations = true, float TimeDilation = 1.0f, bool bLimitBandwidth = true);
 	
 	/**
 	 * Plays input on the session's players by injecting Enhanced Input actions into their local player, the same path as
@@ -112,6 +118,14 @@ public:
 	 */
 	UFUNCTION(meta = (AICallable, AIAccessMode = "Read"), Category = "Gunsmith|Tests")
 	static TArray<FGunsmithMotionSummary> GetMotionReport(float MaxPositionJump = 2.0f, float MaxRotationJump = 1.0f);
+	
+	/**
+	 * Measures how much the server sent to each client while the script ran. If SimulationFramesPerFrame is more than
+	 * about 1, lower TimeDilation, as the result is too low. Start the session with bLimitBandwidth off and compare the result with the limit.
+	 * @return The frame rate, characters and what was sent to each client.
+	 */
+	UFUNCTION(meta = (AICallable, AIAccessMode = "Read"), Category = "Gunsmith|Tests")
+	static FGunsmithNetworkReport GetNetworkReport();
 
 private:
 	static void RaiseError(const FString& Message);

@@ -123,6 +123,59 @@ struct FGunsmithTestSessionStatus
 };
 
 USTRUCT(BlueprintType)
+struct FGunsmithNetworkClientSummary
+{
+	GENERATED_BODY()
+	
+	// Per second of game time, so TimeDilation doesn't change it
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	float KilobytesPerSecond = 0.0f;
+	
+	// Per second of game time
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	float PacketsPerSecond = 0.0f;
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	int32 PacketsLost = 0;
+	
+	// The most that the connection can be sent. With Iris, updates wait when a game needs more
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	float LimitKilobytesPerSecond = 0.0f;
+};
+
+USTRUCT(BlueprintType)
+struct FGunsmithNetworkReport
+{
+	GENERATED_BODY()
+	
+	// Game time that was measured
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	float Seconds = 0.0f;
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	float FramesPerSecond = 0.0f;
+	
+	// More than about 1 means that updates were sent together, which uses less bandwidth than a game at full speed would. Lower TimeDilation to avoid it
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	float SimulationFramesPerFrame = 0.0f;
+	
+	// Players and bots on the server when the session ended
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	int32 Characters = 0;
+	
+	// The most characters that were moving at once
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	int32 MovingCharacters = 0;
+	
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	bool bIris = false;
+	
+	// What the server sent to each client, in the order they joined
+	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
+	TArray<FGunsmithNetworkClientSummary> Clients;
+};
+
+USTRUCT(BlueprintType)
 struct FGunsmithDeterminismFieldDiff
 {
 	GENERATED_BODY()
