@@ -90,12 +90,11 @@ void UGunsmithPerformanceTestSubsystem::Tick(float DeltaTime)
 				SpawnBots(World, NumBots);
 			}
 			
-			for (TActorIterator<AGunsmithMoverCharacter> It(World); It; ++It)
+			const APlayerController* PlayerController = World->GetFirstPlayerController();
+			AGunsmithMoverCharacter* Player = PlayerController && PlayerController->IsLocalController() ? Cast<AGunsmithMoverCharacter>(PlayerController->GetPawn()) : nullptr;
+			if (Player)
 			{
-				if (It->IsPlayerControlled() && It->IsLocallyControlled())
-				{
-					It->EnableDebugMovement(1);
-				}
+				Player->EnableDebugMovement(1);
 			}
 		}
 		
