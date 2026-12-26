@@ -27,8 +27,8 @@ class UGunsmithTestToolset : public UToolsetDefinition
 
 public:
 	/**
-	 * Starts a multiplayer Play In Editor session in this editor process and returns straight away. The session waits for
-	 * every player to have a pawn plus the warmup before it reports Running and starts the input script. Each player gets
+	 * Starts a multiplayer Play In Editor session in this editor process and returns straight away. The session reports
+	 * Running and starts the input script once every player has a pawn and the warmup is over. Each player gets
 	 * a window, and the editor isn't throttled while unfocused until the session ends.
 	 * @param Map Optional map package to play instead of the open level, e.g. /Game/Maps/Tests/L_TestGym_HitResponse.
 	 * @param NetMode ListenServer, where instance 0 is the host and a player, DedicatedServer, where instance 0 is a server
@@ -60,7 +60,7 @@ public:
 	
 	/**
 	 * Plays input on the session's players by injecting Enhanced Input actions into their local player, the same path as
-	 * real input. Replaces any script already playing. Given before the session is Running, it starts when it is.
+	 * real input. Replaces any script already playing. If called before the session is Running, the script starts once it is.
 	 * @param Steps Each input to inject or console command to run, at a time in seconds from the start of the script.
 	 *   Don't overlap steps for the same action on the same instance.
 	 * @param StopAfterSeconds Script time at which the session stops itself, 0 to keep it running. It first waits for up to 10 seconds for active projectiles to be destroyed.
@@ -78,7 +78,7 @@ public:
 	static FGunsmithTestSessionStatus GetTestSessionStatus();
 	
 	/**
-	 * Stops the session's Play In Editor. The phase is Stopping until PIE has shut down, then Finished.
+	 * Stops the Play In Editor session. The phase is Stopping until PIE has shut down, then Finished.
 	 * @return The session status.
 	 */
 	UFUNCTION(meta = (AICallable, AIAccessMode = "Write"), Category = "Gunsmith|Tests")
@@ -111,7 +111,7 @@ public:
 	/**
 	 * Measures how smoothly each client drew every player while the script ran. A jump is how far a frame was from even movement
 	 * between the frames on either side of it. Compare a client's own player with the others in the same run, as fast
-	 * animations and low frame rates also have some. Also writes every frame to Motion.csv in LogDirectory.
+	 * animations and low frame rates also cause jumps. Also writes every frame to Motion.csv in LogDirectory.
 	 * @param MaxPositionJump Centimeters a frame can be out by before it counts as a jump.
 	 * @param MaxRotationJump Degrees a frame can be out by before it counts as a jump.
 	 * @return Each part of each player on each client, with the client's own player first.

@@ -23,7 +23,7 @@ FGunsmithDeterminismOptions FGunsmithDeterminismAnalyzer::MakeOptions(int32 MaxD
 	AddList(Options.SkippedStages, ExtraSkippedStages);
 	
 	// Fields that describe the local timeline or role rather than the result. Stage.Field ignores a field in one stage
-	// ProjLaunch.Start is the frame the client saw on the server and the predicted frame on the client, so its Offset is compared instead
+	// On the server, ProjLaunch.Start is the frame the client saw. On the client, it's the predicted frame, so Offset is compared instead
 	AddList(Options.IgnoredFields, TEXT("Local,Predicted,LocalControl,ForwardSim,Resim,Simulating,InSim,LastSimulated,Late,Current,Auth,Used,")
 		TEXT("LastExecuted,Recent,Reapplied,Queued,QueuedFrame,Solver,DisableSolver,LatestSolver,LatestReceived,Particle,Context,ProjLaunch.Start"));
 	AddList(Options.IgnoredFields, ExtraIgnoredFields);
@@ -284,7 +284,7 @@ FGunsmithDeterminismReport FGunsmithDeterminismAnalyzer::Compare(const TArray<FG
 			const int32 NumServer = ServerGroup ? ServerGroup->Num() : 0;
 			const int32 NumClient = ClientGroup ? ClientGroup->Num() : 0;
 			
-			// A resim logs the client's frames again, so its last lines are the final result and its first lines the original prediction
+			// A resim logs the client's frames again, so a frame's last lines are the final result and its first lines are the original prediction
 			if (NumServer == 0)
 			{
 				UnmatchedClient.FindOrAdd(MakeKey(*ClientGroup->Last(), Options.IdentityFields, false)).Add(ClientGroup->Last());

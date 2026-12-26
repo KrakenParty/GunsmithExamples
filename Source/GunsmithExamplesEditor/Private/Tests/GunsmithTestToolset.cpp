@@ -123,7 +123,7 @@ TSubclassOf<AGameModeBase> UGunsmithTestToolset::LoadGameMode(const FString& Pat
 	UClass* Class = LoadObject<UClass>(nullptr, *Path);
 	if (!Class)
 	{
-		// A Blueprint asset path names its generated class with a _C suffix
+		// A Blueprint's generated class has the asset's path with a _C suffix
 		const FString PackagePath = FPackageName::ObjectPathToPackageName(Path);
 		Class = LoadObject<UClass>(nullptr, *FString::Printf(TEXT("%s.%s_C"), *PackagePath, *FPackageName::GetShortName(PackagePath)));
 	}

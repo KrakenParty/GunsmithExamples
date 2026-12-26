@@ -236,7 +236,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Shooting")
 	TObjectPtr<UGSShootingComponent> GrenadeComponent = nullptr;
 	
-	// Calls the emitter event notifies in the montages from GetAnimNotifyMontages from the shooting simulations
+	// Calls emitter event notifies from the shooting simulations, for the montages returned by GetAnimNotifyMontages
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation")
 	TObjectPtr<UGSAnimNotifyComponent> AnimNotifyComponent = nullptr;
 

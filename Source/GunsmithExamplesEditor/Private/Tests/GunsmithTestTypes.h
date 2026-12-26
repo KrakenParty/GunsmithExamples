@@ -138,7 +138,7 @@ struct FGunsmithNetworkClientSummary
 	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
 	int32 PacketsLost = 0;
 	
-	// The most that the connection can be sent. With Iris, updates wait when a game needs more
+	// The most that can be sent to the connection. With Iris, updates wait when a game needs more
 	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
 	float LimitKilobytesPerSecond = 0.0f;
 };
@@ -200,7 +200,7 @@ struct FGunsmithDeterminismDivergence
 	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
 	FString Kind;
 	
-	// True when the event involves the client's own pawn, which it predicts and so has to match
+	// True when the event involves the client's own predicted pawn and so must match
 	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
 	bool bLocal = false;
 	
@@ -252,7 +252,7 @@ struct FGunsmithAnimationDifference
 	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
 	int32 FirstFrame = INDEX_NONE;
 	
-	// The values on the first frame. Empty if that side didn't have it
+	// The values on FirstFrame. Empty if that side didn't have this variable, montage or node
 	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
 	FString Server;
 	
@@ -375,7 +375,7 @@ struct FGunsmithDeterminismReport
 {
 	GENERATED_BODY()
 	
-	// True when every client compared events and none involving its own pawn diverged
+	// True if every client had events compared and none involving its pawn diverged
 	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
 	bool bPassed = false;
 	
@@ -395,7 +395,7 @@ struct FGunsmithDeterminismReport
 	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
 	TArray<FGunsmithDeterminismStageCount> Stages;
 	
-	// The earliest divergences across all clients in frame order, local ones first, then remote ones, then corrected predictions
+	// The earliest divergences across all clients. Local ones come first, then remote ones, then corrected predictions, each in frame order
 	UPROPERTY(BlueprintReadWrite, Category = "Gunsmith")
 	TArray<FGunsmithDeterminismDivergence> Divergences;
 	

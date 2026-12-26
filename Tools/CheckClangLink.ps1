@@ -1,5 +1,5 @@
 # Builds the plugin's editor modules with Clang on Windows, to catch engine functions that aren't exported and so fail to link on Mac.
-# MSVC doesn't call them directly, and Linux and Android link everything into one binary, so the other builds miss them
+# Clang can call these directly where MSVC doesn't, and Linux and Android link everything into one binary, so the other builds miss them
 param(
     [Parameter(Mandatory = $true)][string]$EnginePath,
 

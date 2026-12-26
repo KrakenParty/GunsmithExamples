@@ -42,7 +42,7 @@ public:
 private:
 	static constexpr int32 NumBotsPerRow = 10;
 	static constexpr float BotSpacing = 200.0f;
-	// How long to wait for every character, or for clients to leave the server at the end
+	// How long to wait for every character to spawn, or for clients to leave the server at the end
 	static constexpr double TimeoutSeconds = 60.0;
 	
 	void RecordFrame();
