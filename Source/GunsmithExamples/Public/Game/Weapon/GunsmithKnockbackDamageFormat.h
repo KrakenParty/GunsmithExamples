@@ -17,6 +17,8 @@ class GUNSMITHEXAMPLES_API UGunsmithKnockbackDamageFormat : public UGSRadialDama
 	GENERATED_BODY()
 
 public:
+	UGunsmithKnockbackDamageFormat();
+	
 	// UGSRadialDamageFormat Begin
 	virtual void DamageTarget(const FHitResult& InitialHit, const FVector& DamageLocation, AActor* HitActor, const FGSRadialDamageDealt& DamageInfo, int32 Frame, AActor* Instigator, AController* InstigatingController, const FGSDamageFormatDebugSetup& DebugSetup, float CustomMultiplier, bool bShouldReapplyOnReconcile, EGSDamageApplicationMode DamageApplicationMode) override;
 	virtual bool CanDamageTarget_Implementation(AActor* Target, AActor* DamageCauser) override;

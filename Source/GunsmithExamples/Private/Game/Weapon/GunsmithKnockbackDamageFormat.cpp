@@ -13,8 +13,15 @@
 #include "DefaultMovementSet/InstantMovementEffects/BasicInstantMovementEffects.h"
 #include "World/GSWorldStateSubsystem.h"
 #include "Game/GunsmithChaosApplyVelocityEffect.h"
+#include "GameFramework/Controller.h"
 #include "GSChaosGameplayLibrary.h"
 #include "Runtime/Launch/Resources/Version.h"
+
+UGunsmithKnockbackDamageFormat::UGunsmithKnockbackDamageFormat()
+{
+	// Lets players launch themselves
+	bCanHitSelf = true;
+}
 
 void UGunsmithKnockbackDamageFormat::DamageTarget(const FHitResult& InitialHit, const FVector& DamageLocation, AActor* HitActor,
                                                   const FGSRadialDamageDealt& DamageInfo, int32 Frame, AActor* Instigator, AController* InstigatingController,
@@ -76,6 +83,21 @@ void UGunsmithKnockbackDamageFormat::DamageTarget(const FHitResult& InitialHit, 
 	}
 
 	GS_LOG_DETERMINISM(1, HitActor, "CharLaunch", Frame, "Target=%s Velocity=%s From=%s", *GetNameSafe(HitActor), *FGSDeterminismLog::ToString(HitVector.GetSafeNormal() * LaunchStrength), *FGSDeterminismLog::ToString(DamageLocation));
+	
+	if (bUsesChaos)
+	{
+		const TSharedRef<FGunsmithChaosApplyVelocityEffect> LaunchEffect = MakeShared<FGunsmithChaosApplyVelocityEffect>();
+		LaunchEffect->VelocityToApply = HitVector.GetSafeNormal() * LaunchStrength;
+		LaunchEffect->bAdditiveVelocity = true;
+		LaunchEffect->ForceMovementMode = DefaultModeNames::Falling;
+		
+		// Clients only resimulate their own projectiles
+		const bool bRequeuedByResim = InstigatingController && InstigatingController->IsLocalController();
+		if (UGSChaosGameplayLibrary::QueueInstantMovementEffect_PhysicsThread(MoverComponent, LaunchEffect, Frame, bRequeuedByResim))
+		{
+			return;
+		}
+	}
 	
 	AsyncTask(ENamedThreads::GameThread, [bUsesChaos, HitVector, LaunchStrength, Frame, WeakMoverComponent = TWeakObjectPtr<UGSMoverComponent>(MoverComponent)]()
 	{
