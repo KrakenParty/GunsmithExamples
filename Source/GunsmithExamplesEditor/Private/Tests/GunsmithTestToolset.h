@@ -97,10 +97,10 @@ public:
 	static FGunsmithDeterminismReport GetDeterminismReport(int32 MaxDivergences = 20, const FString& SkipStages = TEXT(""), const FString& IgnoreFields = TEXT(""));
 	
 	/**
-	 * Compares the anim blueprint of every character that is animated from the simulation between the server and each client.
+	 * Compares the anim blueprint of each simulation-animated character between the server and each client.
 	 * The session has to use DeterminismLogLevel 3. A variable that differs before anything else does is usually read from
 	 * live state instead of the frame being animated.
-	 * @param MaxDifferences Most differences to list, by the first frame they differ on.
+	 * @param MaxDifferences The most differences to list, ordered by the first frame they differ on.
 	 * @param Filter Optional text that the name must contain, e.g. Node, Montage or a variable name.
 	 * @param FirstFrame Simulation frame to compare from, to skip differences left over from when players joined.
 	 * @return Each variable, montage and anim node that differed, with its values on the first frame that it did.
