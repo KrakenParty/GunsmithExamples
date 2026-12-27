@@ -61,7 +61,7 @@ For 50 characters: `L_TestGym_Chaos`, `DedicatedServer`, `numPlayers` 1, `numBot
 
 ## Useful console commands for steps
 
-- `Gunsmith.Debug.LookAt <ActorName or name prefix | X Y Z>` aims that instance's local character. The aim goes through normal input, so the server sees it like a real player's.
+- `Gunsmith.Debug.LookAt <ActorName or name prefix [height offset] | X Y Z>` aims that instance's local character at another actor or a location. The aim goes through normal input, so the server sees it like a real player's.
 - `Gunsmith.Debug.MoveCharacter 1` moves the local character back and forth.
 - `Gunsmith.Debug.DeterminismLogPrecision <n>` sets the decimal places of logged vectors (default 3). The cvar is global to the editor process, so set it back afterwards. Raise it when a value sits on a rounding boundary.
 - Log level 2 adds an `OwnerPos` line per shooting component per frame (the shooter transform the shot starts from). Skip it with `skipStages` when it isn't needed.

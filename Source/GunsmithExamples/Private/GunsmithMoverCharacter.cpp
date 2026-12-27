@@ -142,7 +142,7 @@ static FAutoConsoleCommandWithWorldAndArgs FCmdGunsmithDebugMove
 static FAutoConsoleCommandWithWorldAndArgs FCmdGunsmithDebugLookAt
 (
 	TEXT("Gunsmith.Debug.LookAt"),
-	TEXT("Aims the local character at an actor, given by name or the start of its name, or at a world location given as X Y Z"),
+	TEXT("Aims the local character at another actor, given by name or the start of its name and an optional height offset, or at a world location given as X Y Z"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& InParams, const UWorld* InWorld)
 	{
 		if (InParams.Num() == 0 || !InWorld)
@@ -167,6 +167,11 @@ static FAutoConsoleCommandWithWorldAndArgs FCmdGunsmithDebugLookAt
 		const AActor* Target = nullptr;
 		for (TActorIterator<AActor> It(InWorld); It; ++It)
 		{
+			if (*It == MoverCharacter)
+			{
+				continue;
+			}
+			
 			if (It->GetName() == InParams[0])
 			{
 				Target = *It;
@@ -185,7 +190,8 @@ static FAutoConsoleCommandWithWorldAndArgs FCmdGunsmithDebugLookAt
 			return;
 		}
 		
-		MoverCharacter->DebugLookAt(Target->GetActorLocation());
+		const double HeightOffset = InParams.Num() > 1 ? FCString::Atod(*InParams[1]) : 0.0;
+		MoverCharacter->DebugLookAt(Target->GetActorLocation() + FVector(0.0, 0.0, HeightOffset));
 #endif
 	})
 );

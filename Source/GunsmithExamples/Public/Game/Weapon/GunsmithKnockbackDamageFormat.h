@@ -25,6 +25,7 @@ public:
 	// UGSRadialDamageFormat End
 
 	// UGSDamageFormat Begin
+	virtual bool CanPredictMovement() const override { return true; }
 	virtual bool CanHitTarget_Implementation(AActor* Target, AActor* DamageCauser) override;
 	// UGSDamageFormat End
 
