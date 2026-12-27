@@ -18,7 +18,7 @@ FGunsmithDeterminismOptions FGunsmithDeterminismAnalyzer::MakeOptions(int32 MaxD
 	AddList(Options.SkippedStages, TEXT("CueQueue,CueDispatch,CueDispatchSim,CueResimSkip,Restore,RestoreSkip,")
 		TEXT("RollbackFrame,RollbackQueue,PoseNotReady,RollbackStart,HitboxDrawn,HitboxRewind,ResimStart,ResimRequest,ResimBubble,ResimBounds,MassRestore,")
 		TEXT("RepBodyState,RepBodyContacts,RepBody,RestSnap,ServerRest,ImpulseDrop,ImpulseReplay,ImpulseQueue,Correction,CorrectionSent,CorrectionOk,")
-		TEXT("CorrectionLost,CorrectionLate,CorrectionResim,LateCue,LateCueResim,LateCueMoved,LateCueNoResim,BodyRestore,ProjForwardSim,")
+		TEXT("CorrectionLost,CorrectionLate,CorrectionResim,LateCue,LateCueResim,LateCueMoved,LateCueNoResim,BodyRestore,ProjForwardSim,ProjStepBehind,ProjTimeline,")
 		TEXT("DamageRestore,DamageSkip,DamageQueue,ReconcileInput,Reconcile,AlteredInput,ShotUnconfirmed,ShotAdded,ShotMoved,ShotCancelled,BackendOrder,CharLaunchQueue,InterpClock,PredictedMove,PredictedMoveStart,AnimInputs,AnimPose,AnimState"));
 	AddList(Options.SkippedStages, ExtraSkippedStages);
 	
@@ -240,9 +240,10 @@ FGunsmithDeterminismReport FGunsmithDeterminismAnalyzer::Compare(const TArray<FG
 		
 		TMap<FString, FEntryList> ServerGroups;
 		TMap<FString, FEntryList> ClientGroups;
+		const TMap<FString, int32> FirstFramesBehind = FindFirstFramesBehind(Entries, Net);
 		for (const FGunsmithDeterminismEntry& Entry : Entries)
 		{
-			if ((Entry.Net != ServerNet && Entry.Net != Net) || Entry.Frame < Summary.FirstFrame || Entry.Frame > Summary.LastFrame || Options.SkippedStages.Contains(Entry.Stage))
+			if ((Entry.Net != ServerNet && Entry.Net != Net) || Entry.Frame < Summary.FirstFrame || Entry.Frame > Summary.LastFrame || Options.SkippedStages.Contains(Entry.Stage) || IsStepBehind(Entry, FirstFramesBehind))
 			{
 				continue;
 			}
@@ -702,6 +703,40 @@ TSet<const FGunsmithDeterminismEntry*> FGunsmithDeterminismAnalyzer::FindServerO
 	}
 	
 	return HitEffects;
+}
+
+TMap<FString, int32> FGunsmithDeterminismAnalyzer::FindFirstFramesBehind(const TArray<FGunsmithDeterminismEntry>& Entries, const FString& Net)
+{
+	TMap<FString, int32> FirstFramesBehind;
+	for (const FGunsmithDeterminismEntry& Entry : Entries)
+	{
+		if (Entry.Net == Net && Entry.Stage == TEXT("ProjStepBehind"))
+		{
+			int32& FirstFrame = FirstFramesBehind.FindOrAdd(MakeProjectileKey(Entry), Entry.Frame);
+			FirstFrame = FMath::Min(FirstFrame, Entry.Frame);
+		}
+	}
+	
+	return FirstFramesBehind;
+}
+
+bool FGunsmithDeterminismAnalyzer::IsStepBehind(const FGunsmithDeterminismEntry& Entry, const TMap<FString, int32>& FirstFramesBehind)
+{
+	// Where it ends and what it hits are still compared
+	if (Entry.Stage != TEXT("ProjStep") && Entry.Stage != TEXT("ProjTrace"))
+	{
+		return false;
+	}
+	
+	const int32* FirstFrame = FirstFramesBehind.Find(MakeProjectileKey(Entry));
+	return FirstFrame && Entry.Frame >= *FirstFrame;
+}
+
+FString FGunsmithDeterminismAnalyzer::MakeProjectileKey(const FGunsmithDeterminismEntry& Entry)
+{
+	const FString* Owner = FindField(Entry, TEXT("Owner"));
+	const FString* ID = FindField(Entry, TEXT("ID"));
+	return FString::Printf(TEXT("%s|%s"), Owner ? **Owner : TEXT(""), ID ? **ID : TEXT(""));
 }
 
 bool FGunsmithDeterminismAnalyzer::IsIgnoredField(const FGunsmithDeterminismEntry& Entry, const FString& Field, const FGunsmithDeterminismOptions& Options)

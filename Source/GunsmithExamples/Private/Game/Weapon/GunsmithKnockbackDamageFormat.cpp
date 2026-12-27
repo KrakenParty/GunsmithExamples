@@ -11,6 +11,7 @@
 #include "Character/GSMoverComponent.h"
 #include "Debug/GSDeterminismLog.h"
 #include "DefaultMovementSet/InstantMovementEffects/BasicInstantMovementEffects.h"
+#include "Netcode/GSRollbackComponent.h"
 #include "World/GSWorldStateSubsystem.h"
 #include "Game/GunsmithChaosApplyVelocityEffect.h"
 #include "GameFramework/Controller.h"
@@ -47,11 +48,24 @@ void UGunsmithKnockbackDamageFormat::DamageTarget(const FHitResult& InitialHit, 
 		return;
 	}
 
-	FVector HitVector = DamageInfo.HitResult.Location - DamageLocation;
-	const FVector HitVectorNormalized = HitVector.GetSafeNormal();
 	const float HitRadius = OuterDamageRadius.GetModifiedValue();
-	const float HitStrength = HitVector.Size() / FMath::Max(HitRadius, 0.01f);
+	const float HitStrength = FVector::Dist(DamageInfo.HitResult.Location, DamageLocation) / FMath::Max(HitRadius, 0.01f);
 	const float LaunchStrength = LaunchPower.GetValue(1.0f - HitStrength);
+
+	// The closest point can be in any direction after a direct hit, so the center is used
+	const UPrimitiveComponent* LaunchedComponent = MoverCharacter ? Cast<UPrimitiveComponent>(MoverCharacter->GetRootComponent()) : PhysicsComponent;
+	FVector TargetCenter = LaunchedComponent ? GetVictimCenter(LaunchedComponent, UGSGameplayLibrary::ShouldUsePhysicsThreadData(bUsesChaos)) : FVector(DamageInfo.HitResult.Location);
+	
+	// Matches the direction that the shooter's client predicts
+	const bool bCanBeRewound = MoverCharacter && HitActor != Instigator && (HitActor->HasAuthority() || MoverCharacter->IsLocallyControlled());
+	const UGSRollbackComponent* RollbackComponent = bCanBeRewound ? UGSGameplayLibrary::GetRollbackComponentFromActor(HitActor) : nullptr;
+	if (RollbackComponent)
+	{
+		RollbackComponent->GetRolledBackOwnerLocation(TargetCenter);
+	}
+	
+	FVector HitVector = TargetCenter - DamageLocation;
+	const FVector HitVectorNormalized = HitVector.GetSafeNormal();
 
 	// Physics objects can be at any rotation so their up vector can't be used to find the ground
 	const FVector TargetUpVector = MoverCharacter ? MoverCharacter->GetActorUpVector() : FVector::UpVector;

@@ -56,6 +56,10 @@ private:
 	static bool IsLocal(const FGunsmithDeterminismEntry& Entry, const FGunsmithDeterminismOptions& Options, const FString& Net);
 	static const FString* FindField(const FGunsmithDeterminismEntry& Entry, const FString& Key);
 	static TSet<const FGunsmithDeterminismEntry*> FindServerOnlyHitEffects(const TArray<FGunsmithDeterminismEntry>& Entries, const FGunsmithDeterminismOptions& Options, const FString& ServerNet, const FString& Net);
+	// Returns the frame that each projectile started to fall behind the server's on
+	static TMap<FString, int32> FindFirstFramesBehind(const TArray<FGunsmithDeterminismEntry>& Entries, const FString& Net);
+	static bool IsStepBehind(const FGunsmithDeterminismEntry& Entry, const TMap<FString, int32>& FirstFramesBehind);
+	static FString MakeProjectileKey(const FGunsmithDeterminismEntry& Entry);
 	static bool IsIgnoredField(const FGunsmithDeterminismEntry& Entry, const FString& Field, const FGunsmithDeterminismOptions& Options);
 	static FString MakeLine(const FGunsmithDeterminismEntry& Entry);
 	static void CompareFields(const FGunsmithDeterminismEntry& Server, const FGunsmithDeterminismEntry& Client, const FGunsmithDeterminismOptions& Options, TArray<FGunsmithDeterminismFieldDiff>& OutDiffs);
