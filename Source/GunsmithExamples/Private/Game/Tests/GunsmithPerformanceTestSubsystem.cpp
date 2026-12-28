@@ -2,6 +2,9 @@
 
 #include "Game/Tests/GunsmithPerformanceTestSubsystem.h"
 
+#include "EnhancedInputSubsystems.h"
+#include "InputAction.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/NetConnection.h"
 #include "Engine/NetDriver.h"
 #include "Engine/World.h"
@@ -41,7 +44,23 @@ void UGunsmithPerformanceTestSubsystem::Initialize(FSubsystemCollectionBase& Col
 	FParse::Value(CommandLine, TEXT("PerfPlayers="), NumPlayers);
 	FParse::Value(CommandLine, TEXT("PerfWarmup="), WarmupSeconds);
 	FParse::Value(CommandLine, TEXT("PerfSeconds="), RecordSeconds);
+	FParse::Value(CommandLine, TEXT("PerfShootAt="), ShootTargetClassPrefix);
 	bShouldRecordPositions = FParse::Param(CommandLine, TEXT("PerfPositions"));
+}
+
+void UGunsmithPerformanceTestSubsystem::OnWorldComponentsUpdated(UWorld& World)
+{
+	Super::OnWorldComponentsUpdated(World);
+	
+	// Has to be set before BeginPlay. Allows the cost of the replication modes to be compared without changing the level
+	if (FParse::Param(FCommandLine::Get(), TEXT("PerfResimulate")))
+	{
+		FindShootTargets();
+		for (const TWeakObjectPtr<AActor>& Target : ShootTargets)
+		{
+			Target->SetPhysicsReplicationMode(EPhysicsReplicationMode::Resimulation);
+		}
+	}
 }
 
 TStatId UGunsmithPerformanceTestSubsystem::GetStatId() const
@@ -112,6 +131,7 @@ void UGunsmithPerformanceTestSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	
+	ShootAtTargets();
 	RecordFrame();
 	
 	if (Now - RecordStartTime >= RecordSeconds)
@@ -185,6 +205,50 @@ void UGunsmithPerformanceTestSubsystem::RecordFrame()
 	BusyTimes.Add(static_cast<float>(FMath::Max(FrameTime - FApp::GetIdleTime(), 0.0) * 1000.0));
 	FindMovingCharacters();
 	RecordPositions();
+}
+
+void UGunsmithPerformanceTestSubsystem::ShootAtTargets()
+{
+	const APlayerController* PlayerController = ShootTargetClassPrefix.IsEmpty() ? nullptr : GetWorld()->GetFirstPlayerController();
+	AGunsmithMoverCharacter* Player = PlayerController && PlayerController->IsLocalController() ? Cast<AGunsmithMoverCharacter>(PlayerController->GetPawn()) : nullptr;
+	if (!Player)
+	{
+		return;
+	}
+	
+	if (ShootTargets.IsEmpty())
+	{
+		FindShootTargets();
+	}
+	
+	constexpr double SecondsPerTarget = 0.5;
+	const double Now = FPlatformTime::Seconds();
+	if (Now >= NextTargetTime && !ShootTargets.IsEmpty())
+	{
+		NextTargetTime = Now + SecondsPerTarget;
+		if (const AActor* Target = ShootTargets[FMath::RandHelper(ShootTargets.Num())].Get())
+		{
+			Player->DebugLookAt(Target->GetActorLocation());
+		}
+	}
+	
+	static const TCHAR* ShootActionPath = TEXT("/Game/Inputs/IA_Shoot.IA_Shoot");
+	UEnhancedInputLocalPlayerSubsystem* InputSubsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PlayerController->GetLocalPlayer());
+	if (const UInputAction* ShootAction = LoadObject<UInputAction>(nullptr, ShootActionPath); ShootAction && InputSubsystem)
+	{
+		InputSubsystem->InjectInputForAction(ShootAction, FInputActionValue(true), {}, {});
+	}
+}
+
+void UGunsmithPerformanceTestSubsystem::FindShootTargets()
+{
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (!ShootTargetClassPrefix.IsEmpty() && It->GetClass()->GetName().StartsWith(ShootTargetClassPrefix))
+		{
+			ShootTargets.Add(*It);
+		}
+	}
 }
 
 void UGunsmithPerformanceTestSubsystem::RecordPositions()

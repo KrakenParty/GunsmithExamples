@@ -83,7 +83,7 @@ void UGunsmithKnockbackDamageFormat::DamageTarget(const FHitResult& InitialHit, 
 	if (PhysicsComponent)
 	{
 		// Applied on the damage frame so the authority pushes the body on the same frame as the client that predicted the hit
-		const FVector Impulse = HitVector.GetSafeNormal() * LaunchStrength;
+		const FVector Impulse = GetBurstDirection(HitVector.GetSafeNormal(), InitialHit.ImpactNormal) * LaunchStrength;
 		if (PhysicsComponent == DamageInfo.HitResult.GetComponent())
 		{
 			UGSChaosGameplayLibrary::AddImpulseToHit_PhysicsThread(DamageInfo.HitResult, Impulse, true, Frame);
@@ -146,10 +146,34 @@ void UGunsmithKnockbackDamageFormat::DamageTarget(const FHitResult& InitialHit, 
 	});
 }
 
+FVector UGunsmithKnockbackDamageFormat::GetBurstDirection(const FVector& Direction, const FVector& SurfaceNormal) const
+{
+	if (SurfaceBurst <= 0.0f || SurfaceNormal.IsNearlyZero())
+	{
+		return Direction;
+	}
+	
+	const FVector AlongSurface = FVector::VectorPlaneProject(Direction, SurfaceNormal);
+	const float AwayFromSurface = FMath::Abs(Direction | SurfaceNormal) + SurfaceBurst;
+	return (AlongSurface + SurfaceNormal * AwayFromSurface).GetSafeNormal();
+}
+
 bool UGunsmithKnockbackDamageFormat::CanDamageTarget_Implementation(AActor* Target, AActor* DamageCauser)
 {
 	// Force only targets can be hit, but have no health to damage
 	return !IsForceOnlyTarget(Target) && Super::CanDamageTarget_Implementation(Target, DamageCauser);
+}
+
+bool UGunsmithKnockbackDamageFormat::ComponentIsDamageableFrom_Implementation(UPrimitiveComponent* VictimComp, const FVector& Origin, const TArray<AActor*>& IgnoredActors, ECollisionChannel TraceChannel, FHitResult& OutHitResult)
+{
+	if (!bPushesObjectsBehindCover || !IsForceOnlyTarget(VictimComp->GetOwner()))
+	{
+		return Super::ComponentIsDamageableFrom_Implementation(VictimComp, Origin, IgnoredActors, TraceChannel, OutHitResult);
+	}
+	
+	const FVector Center = GetVictimCenter(VictimComp, UGSGameplayLibrary::ShouldUsePhysicsThreadData(true));
+	OutHitResult = FHitResult(VictimComp->GetOwner(), VictimComp, Center, (Origin - Center).GetSafeNormal());
+	return true;
 }
 
 bool UGunsmithKnockbackDamageFormat::CanHitTarget_Implementation(AActor* Target, AActor* DamageCauser)

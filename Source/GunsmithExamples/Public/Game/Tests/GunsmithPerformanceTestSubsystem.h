@@ -32,6 +32,7 @@ public:
 	// UTickableWorldSubsystem Begin
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void OnWorldComponentsUpdated(UWorld& World) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 	// UTickableWorldSubsystem End
@@ -50,6 +51,9 @@ private:
 	void FindMovingCharacters();
 	// Saves the frame that each character is shown at and where it is, so that what clients see can be compared to the server. Only used with -PerfPositions
 	void RecordPositions();
+	// Makes the local player shoot at actors with a class name that starts with -PerfShootAt=
+	void ShootAtTargets();
+	void FindShootTargets();
 	int32 CountCharacters() const;
 	int32 CountPlayersWithPawns() const;
 	int32 GetSimulationFrame() const;
@@ -57,6 +61,9 @@ private:
 	
 	FString TestName;
 	FString Positions;
+	FString ShootTargetClassPrefix;
+	TArray<TWeakObjectPtr<AActor>> ShootTargets;
+	double NextTargetTime = 0.0;
 	bool bShouldRecordPositions = false;
 	int32 NumBots = 50;
 	int32 NumPlayers = 1;

@@ -35,6 +35,7 @@ public class GunsmithExamples : ModuleRules
 				"SlateCore",
 				"Mover",
 				"EnhancedInput",
+				"InputCore",
 				"UMG",
 				"NetworkPrediction",
 				"NetCore", 
