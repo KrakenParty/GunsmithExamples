@@ -113,7 +113,7 @@ void UGunsmithPerformanceTestSubsystem::Tick(float DeltaTime)
 			
 			const APlayerController* PlayerController = World->GetFirstPlayerController();
 			AGunsmithMoverCharacter* Player = PlayerController && PlayerController->IsLocalController() ? Cast<AGunsmithMoverCharacter>(PlayerController->GetPawn()) : nullptr;
-			if (Player)
+			if (Player && !FParse::Param(FCommandLine::Get(), TEXT("PerfStandStill")))
 			{
 				Player->EnableDebugMovement(1);
 			}
