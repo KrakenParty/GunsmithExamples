@@ -105,8 +105,7 @@ void UGunsmithKnockbackDamageFormat::DamageTarget(const FHitResult& InitialHit, 
 		LaunchEffect->bAdditiveVelocity = true;
 		LaunchEffect->ForceMovementMode = DefaultModeNames::Falling;
 		
-		// Clients only resimulate their own projectiles
-		const bool bRequeuedByResim = InstigatingController && InstigatingController->IsLocalController();
+		const bool bRequeuedByResim = !bShouldReapplyOnReconcile || (InstigatingController && InstigatingController->IsLocalController());
 		if (UGSChaosGameplayLibrary::QueueInstantMovementEffect_PhysicsThread(MoverComponent, LaunchEffect, Frame, bRequeuedByResim))
 		{
 			return;
