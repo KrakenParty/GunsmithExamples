@@ -8,6 +8,7 @@
 
 class SGunsmithReplayTimeline;
 class UGSReplayPlayerSubsystem;
+struct FGSReplayData;
 
 enum class EGunsmithReplayCameraMode : uint8
 {
@@ -61,10 +62,15 @@ private:
 	int32 FollowedPlayerIndex = INDEX_NONE;
 	float MoveSpeed = 600.0f;
 	float FieldOfView = 80.0f;
-	float FollowDistance = 280.0f;
+	float FollowDistance = 180.0f;
 	FVector ViewLocation = FVector::ZeroVector;
 	FRotator ViewRotation = FRotator::ZeroRotator;
 	FVector CameraVelocity = FVector::ZeroVector;
+	
+	// Added to the followed player's location at each of their recorded keys, to smooth the camera
+	TArray<FVector> FollowOffsets;
+	int32 FollowOffsetsPlayerIndex = INDEX_NONE;
+	
 	bool bHasFramedFirstPlayer = false;
 	TArray<FGunsmithReplayCameraKey> CameraKeys;
 	TSharedPtr<SGunsmithReplayTimeline> Timeline;
@@ -75,8 +81,12 @@ private:
 	void UpdateCamera(const UGSReplayPlayerSubsystem& Replay, float DeltaTime);
 	void UpdateCameraKeys(const UGSReplayPlayerSubsystem& Replay);
 	void UpdateFreeCamera(float DeltaTime);
+	void UpdateFollowCamera(const UGSReplayPlayerSubsystem& Replay);
+	void BuildFollowOffsets(const FGSReplayData& Data);
+	void SmoothFollowedKeys(const FGSReplayData& Data, int32 FirstKey, int32 NumKeys);
+	static TBitArray<> FindKeysInAir(const TArray<double>& Times, const TArray<double>& Heights, double Gravity);
+	static TArray<double> SmoothValues(const TArray<double>& Times, const TArray<double>& Values, double Length);
 	void FrameFirstPlayer(const UGSReplayPlayerSubsystem& Replay);
-	bool GetFollowView(const UGSReplayPlayerSubsystem& Replay, FVector& OutLocation, FRotator& OutRotation) const;
 	bool GetPathView(float Time, FGunsmithReplayCameraKey& OutView) const;
 	void SetCursorHidden(bool bIsHidden);
 	void UpdateScreenshots(UGSReplayPlayerSubsystem& Replay);

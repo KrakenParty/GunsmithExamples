@@ -289,7 +289,7 @@ void AGunsmithReplayPlayerController::UpdateCamera(const UGSReplayPlayerSubsyste
 	else if (CameraMode == EGunsmithReplayCameraMode::Follow)
 	{
 		// Stays where the player died until they respawn
-		GetFollowView(Replay, ViewLocation, ViewRotation);
+		UpdateFollowCamera(Replay);
 	}
 	else if (CameraMode == EGunsmithReplayCameraMode::Free)
 	{
@@ -344,20 +344,226 @@ void AGunsmithReplayPlayerController::FrameFirstPlayer(const UGSReplayPlayerSubs
 	ViewRotation = YawRotation;
 }
 
-bool AGunsmithReplayPlayerController::GetFollowView(const UGSReplayPlayerSubsystem& Replay, FVector& OutLocation, FRotator& OutRotation) const
+void AGunsmithReplayPlayerController::UpdateFollowCamera(const UGSReplayPlayerSubsystem& Replay)
 {
 	FVector Location;
 	FRotator Aim;
 	if (!Replay.GetPlayerView(FollowedPlayerIndex, Location, Aim))
 	{
-		return false;
+		return;
 	}
 	
+	if (FollowOffsetsPlayerIndex != FollowedPlayerIndex)
+	{
+		FollowOffsetsPlayerIndex = FollowedPlayerIndex;
+		BuildFollowOffsets(*Replay.GetData());
+	}
+	
+	const TArray<FGSReplayPlayerKey>& Keys = Replay.GetData()->Players[FollowedPlayerIndex].Keys;
+	const float Frame = Replay.GetFrame();
+	const int32 KeyIndex = FGSReplayTrack::FindKey(Keys, FMath::FloorToInt32(Frame));
+	const int32 NextKeyIndex = Keys.IsValidIndex(KeyIndex + 1) && Keys[KeyIndex + 1].Frame == Keys[KeyIndex].Frame + 1 ? KeyIndex + 1 : KeyIndex;
+	
+	// The camera has to stay inside the player's head in first person
+	const float OffsetScale = FMath::Min(FollowDistance / GetDefault<ThisClass>()->FollowDistance, 1.0f);
+	Location += FMath::Lerp(FollowOffsets[KeyIndex], FollowOffsets[NextKeyIndex], FMath::Frac(Frame)) * OffsetScale;
+	
 	const FVector EyeOffset = FVector(0.0f, 0.0f, 65.0f);
-	const float SideOffset = FMath::Min(FollowDistance * 0.2f, 60.0f);
-	OutRotation = Aim;
-	OutLocation = Location + EyeOffset + Aim.RotateVector(FVector(-FollowDistance, SideOffset, FollowDistance * 0.05f));
-	return true;
+	const float SideOffset = FMath::Min(FollowDistance * 0.3f, 60.0f);
+	ViewRotation = Aim;
+	ViewLocation = Location + EyeOffset + Aim.RotateVector(FVector(-FollowDistance, SideOffset, FollowDistance * 0.05f));
+}
+
+void AGunsmithReplayPlayerController::BuildFollowOffsets(const FGSReplayData& Data)
+{
+	const TArray<FGSReplayPlayerKey>& Keys = Data.Players[FollowedPlayerIndex].Keys;
+	FollowOffsets.Init(FVector::ZeroVector, Keys.Num());
+	
+	int32 FirstKey = 0;
+	for (int32 KeyIndex = 1; KeyIndex <= Keys.Num(); KeyIndex++)
+	{
+		// The camera shouldn't slide between where a player died and respawned
+		constexpr double MaxDistance = 300.0;
+		const bool bIsConnected = KeyIndex < Keys.Num() && Keys[KeyIndex].Frame == Keys[KeyIndex - 1].Frame + 1
+			&& FVector::Dist(Keys[KeyIndex].Location, Keys[KeyIndex - 1].Location) < MaxDistance;
+		if (!bIsConnected)
+		{
+			SmoothFollowedKeys(Data, FirstKey, KeyIndex - FirstKey);
+			FirstKey = KeyIndex;
+		}
+	}
+}
+
+void AGunsmithReplayPlayerController::SmoothFollowedKeys(const FGSReplayData& Data, int32 FirstKey, int32 NumKeys)
+{
+	const TConstArrayView<FGSReplayPlayerKey> Keys = MakeArrayView(Data.Players[FollowedPlayerIndex].Keys).Slice(FirstKey, NumKeys);
+	TArray<double> Times;
+	TArray<double> Heights;
+	for (const FGSReplayPlayerKey& Key : Keys)
+	{
+		Times.Add(Data.FrameTimes[Key.Frame]);
+		Heights.Add(Key.Location.Z);
+	}
+	
+	// Walking over debris moves players up and down suddenly. Only that part of their height is smoothed, so jumps and launches are still followed exactly
+	const TBitArray<> InAir = FindKeysInAir(Times, Heights, GetWorld()->GetGravityZ());
+	TArray<double> StepHeights;
+	StepHeights.SetNumZeroed(NumKeys);
+	for (int32 Index = 1; Index < NumKeys; Index++)
+	{
+		StepHeights[Index] = StepHeights[Index - 1] + (InAir[Index] ? 0.0 : Heights[Index] - Heights[Index - 1]);
+	}
+	
+	constexpr double StepSmoothing = 0.09;
+	const TArray<double> SmoothedStepHeights = SmoothValues(Times, StepHeights, StepSmoothing);
+	
+	// Softens landings, sudden stops and small corrections
+	constexpr double Softening = 0.045;
+	for (int32 Axis = 0; Axis < 3; Axis++)
+	{
+		TArray<double> Values;
+		for (int32 Index = 0; Index < NumKeys; Index++)
+		{
+			Values.Add(Keys[Index].Location[Axis] + (Axis == 2 ? SmoothedStepHeights[Index] - StepHeights[Index] : 0.0));
+		}
+		
+		const TArray<double> SmoothedValues = SmoothValues(Times, Values, Softening);
+		for (int32 Index = 0; Index < NumKeys; Index++)
+		{
+			FollowOffsets[FirstKey + Index][Axis] = SmoothedValues[Index] - Keys[Index].Location[Axis];
+		}
+	}
+}
+
+TBitArray<> AGunsmithReplayPlayerController::FindKeysInAir(const TArray<double>& Times, const TArray<double>& Heights, double Gravity)
+{
+	constexpr double WindowLength = 0.12;
+	constexpr int32 MinWindowKeys = 5;
+	constexpr double MaxError = 1.0;
+	constexpr double MinTimeInAir = 0.2;
+	
+	// Players are in the air wherever their height follows a curve that gravity would cause
+	TBitArray<> InAir(false, Times.Num());
+	for (int32 First = 0; First + MinWindowKeys <= Times.Num(); First++)
+	{
+		int32 Num = MinWindowKeys;
+		while (First + Num < Times.Num() && Times[First + Num] <= Times[First] + WindowLength)
+		{
+			Num++;
+		}
+		
+		double AverageTime = 0.0;
+		double AverageHeight = 0.0;
+		for (int32 Index = First; Index < First + Num; Index++)
+		{
+			AverageTime += Times[Index] / Num;
+			AverageHeight += Heights[Index] / Num;
+		}
+		
+		// Least squares fit of Height = AverageHeight + Slope * T + Curve * (T^2 - Skew * T - Spread)
+		double SumT2 = 0.0;
+		double SumT3 = 0.0;
+		double SumHeightT = 0.0;
+		for (int32 Index = First; Index < First + Num; Index++)
+		{
+			const double T = Times[Index] - AverageTime;
+			SumT2 += T * T;
+			SumT3 += T * T * T;
+			SumHeightT += Heights[Index] * T;
+		}
+		
+		if (SumT2 <= 0.0)
+		{
+			continue;
+		}
+		
+		const double Slope = SumHeightT / SumT2;
+		const double Skew = SumT3 / SumT2;
+		const double Spread = SumT2 / Num;
+		const auto GetBend = [=](double T) { return T * T - Skew * T - Spread; };
+		double SumBend2 = 0.0;
+		double SumHeightBend = 0.0;
+		for (int32 Index = First; Index < First + Num; Index++)
+		{
+			const double Bend = GetBend(Times[Index] - AverageTime);
+			SumBend2 += Bend * Bend;
+			SumHeightBend += Heights[Index] * Bend;
+		}
+		
+		const double Curve = SumBend2 > 0.0 ? SumHeightBend / SumBend2 : 0.0;
+		const double Acceleration = Curve * 2.0;
+		bool bIsFalling = Acceleration < Gravity * 0.5 && Acceleration > Gravity * 1.5;
+		for (int32 Index = First; Index < First + Num && bIsFalling; Index++)
+		{
+			const double T = Times[Index] - AverageTime;
+			bIsFalling = FMath::Abs(AverageHeight + Slope * T + Curve * GetBend(T) - Heights[Index]) < MaxError;
+		}
+		
+		if (bIsFalling)
+		{
+			InAir.SetRange(First, Num, true);
+		}
+	}
+	
+	// Dropping from one stone to the next is part of walking over them
+	for (int32 First = InAir.Find(true); First != INDEX_NONE;)
+	{
+		int32 Last = First;
+		while (Last + 1 < InAir.Num() && InAir[Last + 1])
+		{
+			Last++;
+		}
+		
+		if (Times[Last] - Times[First] < MinTimeInAir)
+		{
+			InAir.SetRange(First, Last - First + 1, false);
+		}
+		
+		First = Last + 1 < InAir.Num() ? InAir.FindFrom(true, Last + 1) : INDEX_NONE;
+	}
+	
+	return InAir;
+}
+
+TArray<double> AGunsmithReplayPlayerController::SmoothValues(const TArray<double>& Times, const TArray<double>& Values, double Length)
+{
+	// Averages what happens before and after each value, so the result doesn't trail behind
+	constexpr double RangeInLengths = 2.5;
+	TArray<double> Smoothed = Values;
+	int32 First = 0;
+	for (int32 Index = 0; Index < Values.Num(); Index++)
+	{
+		// Narrows towards the ends to start and finish exactly on the original values
+		const double Range = FMath::Min3(Length * RangeInLengths, Times[Index] - Times[0], Times.Last() - Times[Index]);
+		if (Range <= UE_KINDA_SMALL_NUMBER)
+		{
+			continue;
+		}
+		
+		while (Times[First] < Times[Index] - Length * RangeInLengths)
+		{
+			First++;
+		}
+		
+		double Total = 0.0;
+		double TotalWeight = 0.0;
+		for (int32 Other = First; Other < Values.Num() && Times[Other] <= Times[Index] + Range; Other++)
+		{
+			const double Distance = (Times[Other] - Times[Index]) / Range;
+			if (Distance >= -1.0)
+			{
+				// Longer frames count for more, or the average would shift whenever the frame rate changed
+				const double FrameLength = Times[FMath::Min(Other + 1, Times.Num() - 1)] - Times[FMath::Max(Other - 1, 0)];
+				const double Weight = FrameLength * FMath::Exp(-0.5 * FMath::Square(Distance * RangeInLengths));
+				Total += Values[Other] * Weight;
+				TotalWeight += Weight;
+			}
+		}
+		
+		Smoothed[Index] = Total / TotalWeight;
+	}
+	
+	return Smoothed;
 }
 
 void AGunsmithReplayPlayerController::UpdateCameraKeys(const UGSReplayPlayerSubsystem& Replay)
