@@ -242,8 +242,7 @@ void AGunsmithReplayPlayerController::UpdateCamera(const UGSReplayPlayerSubsyste
 	{
 		if (WasInputKeyJustPressed(PlayerKeys[Index]) && Replay.GetData()->Players.IsValidIndex(Index))
 		{
-			CameraMode = EGunsmithReplayCameraMode::Follow;
-			FollowedPlayerIndex = Index;
+			FollowPlayer(Index);
 		}
 	}
 	
@@ -261,11 +260,11 @@ void AGunsmithReplayPlayerController::UpdateCamera(const UGSReplayPlayerSubsyste
 		FrameFirstPlayer(Replay);
 	}
 	
-	const bool bIsLooking = IsInputKeyDown(EKeys::RightMouseButton) && CameraMode == EGunsmithReplayCameraMode::Free;
+	const bool bIsLooking = IsInputKeyDown(EKeys::RightMouseButton) && CameraMode != EGunsmithReplayCameraMode::Path;
 	SetCursorHidden(bIsLooking);
 	
 	const float Wheel = (WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1.0f : 0.0f) - (WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1.0f : 0.0f);
-	if (bIsLooking)
+	if (bIsLooking && CameraMode == EGunsmithReplayCameraMode::Free)
 	{
 		MoveSpeed = FMath::Clamp(MoveSpeed * FMath::Pow(1.25f, Wheel), 50.0f, 6000.0f);
 	}
@@ -289,7 +288,7 @@ void AGunsmithReplayPlayerController::UpdateCamera(const UGSReplayPlayerSubsyste
 	else if (CameraMode == EGunsmithReplayCameraMode::Follow)
 	{
 		// Stays where the player died until they respawn
-		UpdateFollowCamera(Replay);
+		UpdateFollowCamera(Replay, DeltaTime);
 	}
 	else if (CameraMode == EGunsmithReplayCameraMode::Free)
 	{
@@ -307,14 +306,9 @@ void AGunsmithReplayPlayerController::UpdateFreeCamera(float DeltaTime)
 {
 	if (IsInputKeyDown(EKeys::RightMouseButton))
 	{
-		float MouseX = 0.0f;
-		float MouseY = 0.0f;
-		GetInputMouseDelta(MouseX, MouseY);
-		
-		// Zoomed-in cameras need finer control
-		const float Sensitivity = 2.0f * FieldOfView / 80.0f;
-		ViewRotation.Yaw += MouseX * Sensitivity;
-		ViewRotation.Pitch = FMath::Clamp(ViewRotation.Pitch + MouseY * Sensitivity, -89.0f, 89.0f);
+		const FVector2D LookInput = GetLookInput();
+		ViewRotation.Yaw += LookInput.Y;
+		ViewRotation.Pitch = FMath::Clamp(ViewRotation.Pitch + LookInput.X, -89.0, 89.0);
 		ViewRotation.Roll = 0.0f;
 	}
 	
@@ -344,7 +338,69 @@ void AGunsmithReplayPlayerController::FrameFirstPlayer(const UGSReplayPlayerSubs
 	ViewRotation = YawRotation;
 }
 
-void AGunsmithReplayPlayerController::UpdateFollowCamera(const UGSReplayPlayerSubsystem& Replay)
+FVector2D AGunsmithReplayPlayerController::GetLookInput() const
+{
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	GetInputMouseDelta(MouseX, MouseY);
+	
+	// Zoomed-in cameras need finer control
+	return FVector2D(MouseY, MouseX) * 2.0 * FieldOfView / 80.0;
+}
+
+void AGunsmithReplayPlayerController::FollowPlayer(int32 PlayerIndex)
+{
+	const bool bIsAlreadyFollowed = CameraMode == EGunsmithReplayCameraMode::Follow && FollowedPlayerIndex == PlayerIndex;
+	CameraMode = EGunsmithReplayCameraMode::Follow;
+	FollowedPlayerIndex = PlayerIndex;
+	
+	bIsOrbiting = false;
+	OrbitRate = FVector2D::ZeroVector;
+	
+	// Choosing the same player again eases back behind them. Anything else is a cut
+	if (!bIsAlreadyFollowed)
+	{
+		OrbitOffsetFromAim = FVector2D::ZeroVector;
+		OrbitAlpha = 0.0f;
+		OrbitAlphaRate = 0.0f;
+	}
+}
+
+void AGunsmithReplayPlayerController::UpdateOrbit(const FRotator& Aim, float DeltaTime)
+{
+	const FVector2D AimAngles = FVector2D(FRotator::NormalizeAxis(Aim.Pitch), Aim.Yaw);
+	const FVector2D LookInput = IsInputKeyDown(EKeys::RightMouseButton) ? GetLookInput() : FVector2D::ZeroVector;
+	if (!bIsOrbiting && !LookInput.IsZero())
+	{
+		bIsOrbiting = true;
+		OrbitAngles = AimAngles + OrbitOffsetFromAim;
+		OrbitTarget = OrbitAngles;
+		OrbitRate = FVector2D::ZeroVector;
+	}
+	
+	constexpr float DragSmoothing = 0.12f;
+	constexpr float ReturnSmoothing = 0.3f;
+	if (bIsOrbiting)
+	{
+		// Stops the camera from going below the player's feet
+		constexpr double MaxDrop = 140.0;
+		const double MaxPitch = FMath::RadiansToDegrees(FMath::Asin(FMath::Min(MaxDrop / FMath::Max(FollowDistance, 1.0f), 1.0)));
+		OrbitTarget += LookInput;
+		OrbitTarget.X = FMath::Clamp(OrbitTarget.X, -80.0, FMath::Min(MaxPitch, 80.0));
+		
+		FMath::CriticallyDampedSmoothing(OrbitAngles, OrbitRate, OrbitTarget, FVector2D::ZeroVector, DeltaTime, DragSmoothing);
+		OrbitOffsetFromAim = OrbitAngles - AimAngles;
+		OrbitOffsetFromAim.Y = FRotator::NormalizeAxis(OrbitOffsetFromAim.Y);
+	}
+	else
+	{
+		FMath::CriticallyDampedSmoothing(OrbitOffsetFromAim, OrbitRate, FVector2D::ZeroVector, FVector2D::ZeroVector, DeltaTime, ReturnSmoothing);
+	}
+	
+	FMath::CriticallyDampedSmoothing(OrbitAlpha, OrbitAlphaRate, bIsOrbiting ? 1.0f : 0.0f, 0.0f, DeltaTime, ReturnSmoothing);
+}
+
+void AGunsmithReplayPlayerController::UpdateFollowCamera(const UGSReplayPlayerSubsystem& Replay, float DeltaTime)
 {
 	FVector Location;
 	FRotator Aim;
@@ -369,9 +425,13 @@ void AGunsmithReplayPlayerController::UpdateFollowCamera(const UGSReplayPlayerSu
 	Location += FMath::Lerp(FollowOffsets[KeyIndex], FollowOffsets[NextKeyIndex], FMath::Frac(Frame)) * OffsetScale;
 	
 	const FVector EyeOffset = FVector(0.0f, 0.0f, 65.0f);
-	const float SideOffset = FMath::Min(FollowDistance * 0.3f, 60.0f);
-	ViewRotation = Aim;
-	ViewLocation = Location + EyeOffset + Aim.RotateVector(FVector(-FollowDistance, SideOffset, FollowDistance * 0.05f));
+	UpdateOrbit(Aim, DeltaTime);
+	
+	// Orbits around the player instead of their shoulder
+	const float SideOffset = FMath::Min(FollowDistance * 0.3f, 60.0f) * (1.0f - OrbitAlpha);
+	ViewRotation = Aim + FRotator(OrbitOffsetFromAim.X, OrbitOffsetFromAim.Y, 0.0);
+	ViewRotation.Pitch = FMath::Clamp(FRotator::NormalizeAxis(ViewRotation.Pitch), -90.0, 90.0);
+	ViewLocation = Location + EyeOffset + ViewRotation.RotateVector(FVector(-FollowDistance, SideOffset, FollowDistance * 0.05f));
 }
 
 void AGunsmithReplayPlayerController::BuildFollowOffsets(const FGSReplayData& Data)

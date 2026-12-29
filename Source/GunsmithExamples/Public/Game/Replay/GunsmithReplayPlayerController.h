@@ -14,7 +14,7 @@ enum class EGunsmithReplayCameraMode : uint8
 {
 	// Flown around by the viewer
 	Free,
-	// Stays behind one of the recorded players
+	// Follows one of the recorded players, and can orbit around them
 	Follow,
 	// Moves smoothly between the saved camera keys
 	Path
@@ -67,6 +67,15 @@ private:
 	FRotator ViewRotation = FRotator::ZeroRotator;
 	FVector CameraVelocity = FVector::ZeroVector;
 	
+	// While orbiting, the camera keeps its own direction instead of turning with the followed player's aim. Pitch and yaw in degrees
+	bool bIsOrbiting = false;
+	FVector2D OrbitTarget = FVector2D::ZeroVector;
+	FVector2D OrbitAngles = FVector2D::ZeroVector;
+	FVector2D OrbitOffsetFromAim = FVector2D::ZeroVector;
+	FVector2D OrbitRate = FVector2D::ZeroVector;
+	float OrbitAlpha = 0.0f;
+	float OrbitAlphaRate = 0.0f;
+	
 	// Added to the followed player's location at each of their recorded keys, to smooth the camera
 	TArray<FVector> FollowOffsets;
 	int32 FollowOffsetsPlayerIndex = INDEX_NONE;
@@ -81,7 +90,10 @@ private:
 	void UpdateCamera(const UGSReplayPlayerSubsystem& Replay, float DeltaTime);
 	void UpdateCameraKeys(const UGSReplayPlayerSubsystem& Replay);
 	void UpdateFreeCamera(float DeltaTime);
-	void UpdateFollowCamera(const UGSReplayPlayerSubsystem& Replay);
+	void FollowPlayer(int32 PlayerIndex);
+	void UpdateFollowCamera(const UGSReplayPlayerSubsystem& Replay, float DeltaTime);
+	void UpdateOrbit(const FRotator& Aim, float DeltaTime);
+	FVector2D GetLookInput() const;
 	void BuildFollowOffsets(const FGSReplayData& Data);
 	void SmoothFollowedKeys(const FGSReplayData& Data, int32 FirstKey, int32 NumKeys);
 	static TBitArray<> FindKeysInAir(const TArray<double>& Times, const TArray<double>& Heights, double Gravity);
