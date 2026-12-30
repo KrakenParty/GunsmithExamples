@@ -389,7 +389,7 @@ void AGunsmithMoverCharacter::SetupPlayerInputComponent(UInputComponent* PlayerI
 
 		if (PreviousWeaponAction)
 		{
-			Input->BindAction(PreviousWeaponAction, ETriggerEvent::Started, this, &AGunsmithMoverCharacter::OnNextWeaponPressed);
+			Input->BindAction(PreviousWeaponAction, ETriggerEvent::Started, this, &AGunsmithMoverCharacter::OnPreviousWeaponPressed);
 		}
 		
 		if (GrenadeAction)
@@ -911,20 +911,28 @@ void AGunsmithMoverCharacter::ChangeWeapon(int32 Direction)
 {
 	if (ShootingComponent)
 	{
-		const int32 ActiveWeaponSlot = ShootingComponent->GetActiveWeaponSlot();
-		int32 NextWeaponSlot = ActiveWeaponSlot + Direction;
-
 		const int32 MaxSlots = ShootingComponent->GetNumMaxWeaponSlots();
-		if (NextWeaponSlot < 0)
+		int32 NextWeaponSlot = ShootingComponent->GetActiveWeaponSlot();
+		
+		for (int32 i = 1; i < MaxSlots; i++)
 		{
-			NextWeaponSlot = MaxSlots - 1;
+			NextWeaponSlot += Direction;
+			
+			if (NextWeaponSlot < 0)
+			{
+				NextWeaponSlot = MaxSlots - 1;
+			}
+			else if (NextWeaponSlot >= MaxSlots)
+			{
+				NextWeaponSlot = 0;
+			}
+			
+			if (ShootingComponent->HasEquippedWeapon(NextWeaponSlot))
+			{
+				CurrentWeaponSlot = NextWeaponSlot;
+				return;
+			}
 		}
-		else if (NextWeaponSlot >= MaxSlots)
-		{
-			NextWeaponSlot = 0;
-		}
-
-		CurrentWeaponSlot = NextWeaponSlot;
 	}
 }
 
