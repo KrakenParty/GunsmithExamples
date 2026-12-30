@@ -27,7 +27,24 @@ void AGunsmithMultiplayerGameMode::StartMatch()
 {
 	Super::StartMatch();
 	
-	if (IOnlineSessionPtr SessionInterface = Online::GetSessionInterface())
+	CloseOnlineSession();
+}
+
+void AGunsmithMultiplayerGameMode::OnSessionCreated()
+{
+	Super::OnSessionCreated();
+	
+	// The match can start before the session is ready to be closed
+	if (HasMatchStarted())
+	{
+		CloseOnlineSession();
+	}
+}
+
+void AGunsmithMultiplayerGameMode::CloseOnlineSession()
+{
+	IOnlineSessionPtr SessionInterface = Online::GetSessionInterface();
+	if (SessionInterface && SessionInterface->GetSessionState(SessionName) == EOnlineSessionState::Pending)
 	{
 		FOnlineSessionSettings Settings = CreateSessionSettings(false);
 		SessionInterface->UpdateSession(SessionName, Settings);

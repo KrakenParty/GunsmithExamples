@@ -18,6 +18,7 @@ void UGunsmithGameInstance::Init()
 	if (IOnlineSessionPtr SessionInterface = Online::GetSessionInterface())
 	{
 		SessionInterface->AddOnSessionUserInviteAcceptedDelegate_Handle(FOnSessionUserInviteAcceptedDelegate::CreateUObject(this, &UGunsmithGameInstance::OnSessionInviteAccepted));
+		SessionInterface->AddOnCreateSessionCompleteDelegate_Handle(FOnCreateSessionCompleteDelegate::CreateUObject(this, &UGunsmithGameInstance::OnCreateFinished));
 		SessionInterface->AddOnJoinSessionCompleteDelegate_Handle(FOnJoinSessionCompleteDelegate::CreateUObject(this, &UGunsmithGameInstance::OnJoinFinished));
 	}
 }
@@ -54,6 +55,27 @@ void UGunsmithGameInstance::OnSessionInviteAccepted(const bool bWasSuccessful, c
 		{	
 			SessionInterface->JoinSession(0, AGunsmithGameMode::SessionName, InviteResult);
 		}
+	}
+}
+
+void UGunsmithGameInstance::OnCreateFinished(FName SessionName, bool bWasSuccessful)
+{
+	if (!bWasSuccessful || SessionName != AGunsmithGameMode::SessionName)
+	{
+		return;
+	}
+	
+	const UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_Standalone)
+	{
+		// The host left before the session was created
+		AGunsmithGameMode::DestroyOnlineSession();
+		return;
+	}
+	
+	if (AGunsmithGameMode* GameMode = World->GetAuthGameMode<AGunsmithGameMode>())
+	{
+		GameMode->OnSessionCreated();
 	}
 }
 

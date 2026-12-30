@@ -28,6 +28,11 @@ public:
 	virtual APawn* SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer, const FTransform& SpawnTransform) override;
 	// AGameModeBase End
 
+	// Called when the session for this game is ready
+	virtual void OnSessionCreated() {}
+	
+	static void DestroyOnlineSession();
+
 protected:
 	TArray<FTimerHandle> PendingRespawnHandles;
 
@@ -48,7 +53,7 @@ protected:
 	static FOnlineSessionSettings CreateSessionSettings(bool bAllowInvites);
 	
 private:
-	bool bHasCreatedSession = false;
+	bool bHasRequestedSession = false;
 	
 	// Called when a pawn dies to start the respawn timer
 	UFUNCTION()

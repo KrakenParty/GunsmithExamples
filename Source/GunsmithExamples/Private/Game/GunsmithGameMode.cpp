@@ -30,12 +30,7 @@ void AGunsmithGameMode::BeginPlay()
 	if (GetNetMode() == NM_Standalone)
 	{
 		// Clients have no game mode to leave the session with, and a session that is still open blocks hosting and joining
-		// NoSession is also the state while an invite is still being joined
-		if (SessionInterface->GetSessionState(SessionName) != EOnlineSessionState::NoSession)
-		{
-			SessionInterface->DestroySession(SessionName);
-		}
-		
+		DestroyOnlineSession();
 		return;
 	}
 	
@@ -54,19 +49,30 @@ void AGunsmithGameMode::BeginPlay()
 	Settings.Settings.Emplace(SearchParam, FOnlineSessionSetting(RoomCode, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing));
 	Settings.BuildUniqueId = BuildUniqueId;
 	
-	bHasCreatedSession = SessionInterface->CreateSession(0, SessionName, Settings);
+	bHasRequestedSession = SessionInterface->CreateSession(0, SessionName, Settings);
 }
 
 void AGunsmithGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	Super::EndPlay(EndPlayReason);
 	
-	if (!bHasCreatedSession)
+	if (bHasRequestedSession)
+	{
+		DestroyOnlineSession();
+	}
+}
+
+void AGunsmithGameMode::DestroyOnlineSession()
+{
+	IOnlineSessionPtr SessionInterface = Online::GetSessionInterface();
+	if (!SessionInterface)
 	{
 		return;
 	}
 	
-	if (IOnlineSessionPtr SessionInterface = Online::GetSessionInterface())
+	// Steam can't leave a lobby that is still being created, and NoSession is the state while an invite is still being joined
+	const EOnlineSessionState::Type State = SessionInterface->GetSessionState(SessionName);
+	if (State != EOnlineSessionState::NoSession && State != EOnlineSessionState::Creating && State != EOnlineSessionState::Destroying)
 	{
 		SessionInterface->DestroySession(SessionName);
 	}

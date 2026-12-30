@@ -26,6 +26,8 @@ public:
 	// Reset all player states for a new round start
 	void RestartRound(const FGameplayTag& SpecificWeaponTag = FGameplayTag::EmptyTag);
 	
+	virtual void OnSessionCreated() override;
+	
 protected:
 	// How long to wait before spawning a character after death
 	UPROPERTY(EditDefaultsOnly, Category = "Mode", meta=(ClampMin="0.0"))
@@ -52,4 +54,7 @@ private:
 	TArray<TWeakObjectPtr<APlayerStart>> AvailablePlayerStarts;
 
 	void RestartRoundAfterTimer();
+	
+	// Stop new players from joining through Steam
+	void CloseOnlineSession();
 };

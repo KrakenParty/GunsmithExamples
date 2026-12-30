@@ -25,5 +25,7 @@ public:
 
 private:
 	void OnSessionInviteAccepted(const bool bWasSuccessful, const int32 ControllerId, FUniqueNetIdPtr UserId, const FOnlineSessionSearchResult& InviteResult);
+	void OnCreateFinished(FName SessionName, bool bWasSuccessful);
+	
 	void OnJoinFinished(FName SessionName, EOnJoinSessionCompleteResult::Type Result);
 };
