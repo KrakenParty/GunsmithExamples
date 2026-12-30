@@ -18,8 +18,6 @@ void UGSExecution_SpawnProjectileOnHit::Setup_Implementation(UGSShootingComponen
 	Super::Setup_Implementation(ShootingComponent, ID);
 
 	CachedShootingComponent = ShootingComponent;
-	NumProjectiles.Register(this, ShootingComponent);
-	ProjectileSpreadRadius.Register(this, ShootingComponent);
 	
 	if (ProjectileToSpawn)
 	{
