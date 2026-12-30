@@ -209,6 +209,7 @@ void UGunsmithPerformanceTestSubsystem::RecordFrame()
 
 void UGunsmithPerformanceTestSubsystem::ShootAtTargets()
 {
+#if !UE_BUILD_SHIPPING
 	const APlayerController* PlayerController = ShootTargetClassPrefix.IsEmpty() ? nullptr : GetWorld()->GetFirstPlayerController();
 	AGunsmithMoverCharacter* Player = PlayerController && PlayerController->IsLocalController() ? Cast<AGunsmithMoverCharacter>(PlayerController->GetPawn()) : nullptr;
 	if (!Player)
@@ -238,6 +239,7 @@ void UGunsmithPerformanceTestSubsystem::ShootAtTargets()
 	{
 		InputSubsystem->InjectInputForAction(ShootAction, FInputActionValue(true), {}, {});
 	}
+#endif
 }
 
 void UGunsmithPerformanceTestSubsystem::FindShootTargets()
