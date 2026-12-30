@@ -11,7 +11,6 @@ class AGunsmithMultiplayerPC;
 class UGSWeaponDataAsset;
 class UGSWeaponAttachment;
 class APlayerStart;
-class FOnlineSessionSettings;
 
 /**
  *	A Gunsmith game mode created to test core Gunsmith features in a multiplayer environment
@@ -22,10 +21,8 @@ class GUNSMITHEXAMPLES_API AGunsmithMultiplayerGameMode : public AGunsmithGameMo
 	GENERATED_BODY()
 
 public:
-	static FName SessionName;
-	static FName SearchParam;
-	static int32 BuildUniqueId;
-
+	AGunsmithMultiplayerGameMode();
+	
 	// Reset all player states for a new round start
 	void RestartRound(const FGameplayTag& SpecificWeaponTag = FGameplayTag::EmptyTag);
 	
@@ -39,8 +36,6 @@ protected:
 	int32 NumAttachments = 2;
 
 	// AGunsmithGameMode Begin
-	virtual void BeginPlay() override;
-	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 
@@ -57,6 +52,4 @@ private:
 	TArray<TWeakObjectPtr<APlayerStart>> AvailablePlayerStarts;
 
 	void RestartRoundAfterTimer();
-
-	static FOnlineSessionSettings CreateSessionSettings(bool bAllowInvites);
 };

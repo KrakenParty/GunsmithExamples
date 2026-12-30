@@ -5,10 +5,91 @@
 #include "GSGameplayLibrary.h"
 #include "GSLog.h"
 #include "NetworkPredictionWorldManager.h"
+#include "Online.h"
+#include "OnlineSessionSettings.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
 #include "Health/GSHealthComponent.h"
+#include "Interfaces/OnlineSessionInterface.h"
 #include "Netcode/GSNetworkLibrary.h"
+
+FName AGunsmithGameMode::SessionName = "GunsmithSession";
+FName AGunsmithGameMode::SearchParam = "IDParam";
+int32 AGunsmithGameMode::BuildUniqueId = 23745657;
+
+void AGunsmithGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+	
+	IOnlineSessionPtr SessionInterface = Online::GetSessionInterface();
+	if (!SessionInterface)
+	{
+		return;
+	}
+	
+	if (GetNetMode() == NM_Standalone)
+	{
+		// Clients have no game mode to leave the session with, and a session that is still open blocks hosting and joining
+		// NoSession is also the state while an invite is still being joined
+		if (SessionInterface->GetSessionState(SessionName) != EOnlineSessionState::NoSession)
+		{
+			SessionInterface->DestroySession(SessionName);
+		}
+		
+		return;
+	}
+	
+	if (!bCreateOnlineSession)
+	{
+		return;
+	}
+	
+	FOnlineSessionSettings Settings = CreateSessionSettings(true);
+	
+	// Generate a hopefully unique room code
+	constexpr int32 RoomCodeLength = 5;
+	FGuid RoomGuid = FGuid::NewGuid();
+	FString RoomCode = RoomGuid.ToString().Mid(0, RoomCodeLength);
+	
+	Settings.Settings.Emplace(SearchParam, FOnlineSessionSetting(RoomCode, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing));
+	Settings.BuildUniqueId = BuildUniqueId;
+	
+	bHasCreatedSession = SessionInterface->CreateSession(0, SessionName, Settings);
+}
+
+void AGunsmithGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	Super::EndPlay(EndPlayReason);
+	
+	if (!bHasCreatedSession)
+	{
+		return;
+	}
+	
+	if (IOnlineSessionPtr SessionInterface = Online::GetSessionInterface())
+	{
+		SessionInterface->DestroySession(SessionName);
+	}
+}
+
+FOnlineSessionSettings AGunsmithGameMode::CreateSessionSettings(bool bAllowInvites)
+{
+	FOnlineSessionSettings Settings;
+	Settings.bUseLobbiesIfAvailable = true;
+	Settings.NumPublicConnections = 4;
+	
+	if (bAllowInvites)
+	{
+		Settings.bUsesPresence = true;
+		Settings.bAllowInvites = true;
+		Settings.bAllowJoinViaPresence = true;
+		// Steam closes the lobby after the first player joins without this
+		Settings.bAllowJoinInProgress = true;
+		Settings.bShouldAdvertise = true;
+	}
+	
+	return Settings;
+}
 
 bool AGunsmithGameMode::IsHandlingReplays()
 {

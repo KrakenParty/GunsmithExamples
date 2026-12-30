@@ -7,7 +7,7 @@
 #include "OnlineSessionSettings.h"
 #include "Engine/World.h"
 #include "Online/OnlineSessionNames.h"
-#include "Game/Modes/Multiplayer/GunsmithMultiplayerGameMode.h"
+#include "Game/GunsmithGameMode.h"
 #include "Kismet/GameplayStatics.h"
 
 
@@ -52,7 +52,7 @@ void UGunsmithGameInstance::OnSessionInviteAccepted(const bool bWasSuccessful, c
 		IOnlineSessionPtr SessionInterface = Online::GetSessionInterface();
 		if (SessionInterface)
 		{	
-			SessionInterface->JoinSession(0, AGunsmithMultiplayerGameMode::SessionName, InviteResult);
+			SessionInterface->JoinSession(0, AGunsmithGameMode::SessionName, InviteResult);
 		}
 	}
 }

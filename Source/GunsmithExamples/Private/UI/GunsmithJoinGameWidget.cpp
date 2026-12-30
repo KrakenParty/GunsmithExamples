@@ -10,7 +10,7 @@
 #include "TimerManager.h"
 #include "Components/TextBlock.h"
 #include "Engine/Engine.h"
-#include "Game/Modes/Multiplayer/GunsmithMultiplayerGameMode.h"
+#include "Game/GunsmithGameMode.h"
 #include "Interfaces/OnlineSessionInterface.h"
 #include "Kismet/GameplayStatics.h"
 #include "Online/OnlineSessionNames.h"
@@ -65,12 +65,11 @@ void UGunsmithJoinGameWidget::TravelToDestination()
 			return;
 		}
 		
-		// Disabled session based joining due to not being able to use Steam Sockets
 		IOnlineSessionPtr SessionInterface = Online::GetSessionInterface();
 		if (SessionInterface)
 		{
 			SearchSettings = MakeShared<FOnlineSessionSearch>();
-			SearchSettings->QuerySettings.Set(AGunsmithMultiplayerGameMode::SearchParam, ConnectionString, EOnlineComparisonOp::Equals);
+			SearchSettings->QuerySettings.Set(AGunsmithGameMode::SearchParam, ConnectionString, EOnlineComparisonOp::Equals);
 			SearchSettings->QuerySettings.Set(SEARCH_LOBBIES, true, EOnlineComparisonOp::Equals);
 
 			if (!SearchHandle.IsValid())
@@ -126,7 +125,7 @@ void UGunsmithJoinGameWidget::OnSearchFinished(bool bSuccess)
 			for (const FOnlineSessionSearchResult& Result : SearchSettings->SearchResults)
 			{
 				bHasValidSession = true;
-				if (SessionInterface->JoinSession(0, AGunsmithMultiplayerGameMode::SessionName, Result))
+				if (SessionInterface->JoinSession(0, AGunsmithGameMode::SessionName, Result))
 				{
 					SetInfoString("Joining session", false);
 				}

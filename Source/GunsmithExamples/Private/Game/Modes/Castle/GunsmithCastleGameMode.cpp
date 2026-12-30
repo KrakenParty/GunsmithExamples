@@ -24,6 +24,11 @@ static FAutoConsoleCommandWithWorld FCmdGunsmithRestartTake
 	})
 );
 
+AGunsmithCastleGameMode::AGunsmithCastleGameMode()
+{
+	bCreateOnlineSession = true;
+}
+
 void AGunsmithCastleGameMode::StartPlay()
 {
 	SaveStartTransforms();

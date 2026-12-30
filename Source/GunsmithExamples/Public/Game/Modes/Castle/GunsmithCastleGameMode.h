@@ -17,6 +17,8 @@ class GUNSMITHEXAMPLES_API AGunsmithCastleGameMode : public AGunsmithGameMode
 	GENERATED_BODY()
 
 public:
+	AGunsmithCastleGameMode();
+	
 	// AGameModeBase Begin
 	virtual void StartPlay() override;
 	virtual void RestartPlayer(AController* NewPlayer) override;

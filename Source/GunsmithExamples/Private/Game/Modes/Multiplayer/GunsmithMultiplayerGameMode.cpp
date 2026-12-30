@@ -18,9 +18,10 @@
 #include "Kismet/GameplayStatics.h"
 #include "Weapon/GSShootingComponent.h"
 
-FName AGunsmithMultiplayerGameMode::SessionName = "GunsmithSession";
-FName AGunsmithMultiplayerGameMode::SearchParam = "IDParam";
-int32 AGunsmithMultiplayerGameMode::BuildUniqueId = 23745657;
+AGunsmithMultiplayerGameMode::AGunsmithMultiplayerGameMode()
+{
+	bCreateOnlineSession = true;
+}
 
 void AGunsmithMultiplayerGameMode::StartMatch()
 {
@@ -31,36 +32,6 @@ void AGunsmithMultiplayerGameMode::StartMatch()
 		FOnlineSessionSettings Settings = CreateSessionSettings(false);
 		SessionInterface->UpdateSession(SessionName, Settings);
 		SessionInterface->StartSession(SessionName);
-	}
-}
-
-void AGunsmithMultiplayerGameMode::BeginPlay()
-{
-	Super::BeginPlay();
-
-	FOnlineSessionSettings Settings = CreateSessionSettings(true);
-
-	// Generate a hopefully unique room code
-	constexpr int32 RoomCodeLength = 5;
-	FGuid RoomGuid = FGuid::NewGuid();
-	FString RoomCode = RoomGuid.ToString().Mid(0, RoomCodeLength);
-	
-	Settings.Settings.Emplace(SearchParam, FOnlineSessionSetting(RoomCode, EOnlineDataAdvertisementType::ViaOnlineServiceAndPing));
-	Settings.BuildUniqueId = BuildUniqueId;
-
-	if (IOnlineSessionPtr SessionInterface = Online::GetSessionInterface())
-	{
-		SessionInterface->CreateSession(0, SessionName, Settings);
-	}
-}
-
-void AGunsmithMultiplayerGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-	Super::EndPlay(EndPlayReason);
-
-	if (IOnlineSessionPtr SessionInterface = Online::GetSessionInterface())
-	{
-		SessionInterface->DestroySession(SessionName);
 	}
 }
 
@@ -289,21 +260,4 @@ void AGunsmithMultiplayerGameMode::RestartRound(const FGameplayTag& SpecificWeap
 			}
 		}
 	}
-}
-
-FOnlineSessionSettings AGunsmithMultiplayerGameMode::CreateSessionSettings(bool bAllowInvites)
-{
-	FOnlineSessionSettings Settings;
-	Settings.bUseLobbiesIfAvailable = true;
-	Settings.NumPublicConnections = 4;
-
-	if (bAllowInvites)
-	{
-		Settings.bUsesPresence = true;
-		Settings.bAllowInvites = true;
-		Settings.bAllowJoinViaPresence = true;
-		Settings.bShouldAdvertise = true;
-	}
-
-	return Settings;
 }

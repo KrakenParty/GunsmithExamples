@@ -9,7 +9,7 @@
 #include "SocketSubsystem.h"
 #include "Components/EditableText.h"
 #include "Components/TextBlock.h"
-#include "Game/Modes/Multiplayer/GunsmithMultiplayerGameMode.h"
+#include "Game/GunsmithGameMode.h"
 #include "Interfaces/OnlineSessionInterface.h"
 
 void UGunsmithConnectionInfoWidget::NativeOnInitialized()
@@ -29,9 +29,9 @@ void UGunsmithConnectionInfoWidget::NativeOnInitialized()
 		{
 			SessionInterface->OnCreateSessionCompleteDelegates.AddUObject(this, &UGunsmithConnectionInfoWidget::OnSessionCreateComplete);
 
-			if (SessionInterface->GetNamedSession(AGunsmithMultiplayerGameMode::SessionName))
+			if (SessionInterface->GetNamedSession(AGunsmithGameMode::SessionName))
 			{
-				OnSessionCreateComplete(AGunsmithMultiplayerGameMode::SessionName, true);
+				OnSessionCreateComplete(AGunsmithGameMode::SessionName, true);
 			}
 		}
 		else
@@ -86,7 +86,7 @@ void UGunsmithConnectionInfoWidget::OnSessionCreateComplete(FName SessionName, b
 			{
 				FString SessionID;
 
-				if (Session->SessionSettings.Get(AGunsmithMultiplayerGameMode::SearchParam, SessionID))
+				if (Session->SessionSettings.Get(AGunsmithGameMode::SearchParam, SessionID))
 				{
 					bHasSearchParam = true;
 					TextWidget->SetText(FText::FromString(SessionID));
