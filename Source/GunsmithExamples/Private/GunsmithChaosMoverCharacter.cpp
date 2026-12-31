@@ -2,10 +2,10 @@
 
 #include "GunsmithChaosMoverCharacter.h"
 
-#include "Game/GunsmithChaosMoverComponent.h"
+#include "Character/GSChaosMoverComponent.h"
 
 AGunsmithChaosMoverCharacter::AGunsmithChaosMoverCharacter(const FObjectInitializer& ObjectInitializer)
-	: Super(ObjectInitializer.SetDefaultSubobjectClass(GunsmithMoverCharacterNames::CharacterMotionComponent, UGunsmithChaosMoverComponent::StaticClass()))
+	: Super(ObjectInitializer.SetDefaultSubobjectClass(GunsmithMoverCharacterNames::CharacterMotionComponent, UGSChaosMoverComponent::StaticClass()))
 {
 	SetReplicatingMovement(true);
 	SetPhysicsReplicationMode(EPhysicsReplicationMode::Resimulation);
