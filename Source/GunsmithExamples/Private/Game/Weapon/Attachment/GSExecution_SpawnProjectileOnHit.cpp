@@ -22,16 +22,6 @@ void UGSExecution_SpawnProjectileOnHit::Setup_Implementation(UGSShootingComponen
 	if (ProjectileToSpawn)
 	{
 		ShootingComponent->AddEmitterOutputDataInstance(ProjectileToSpawn, this);
-
-#if WITH_EDITOR
-		if (!BlueprintCompiledHandle.IsValid())
-		{
-			if (UBlueprint* BlueprintAsset = Cast<UBlueprint>(ProjectileToSpawn->GetClass()->ClassGeneratedBy))
-			{
-				BlueprintCompiledHandle = BlueprintAsset->OnCompiled().AddUObject(ShootingComponent, &UGSShootingComponent::OnEmitterOutputDataBlueprintChanged);
-			}
-		}
-#endif
 	}
 }
 
@@ -80,17 +70,6 @@ void UGSExecution_SpawnProjectileOnHit::Remove_Implementation(UGSShootingCompone
 			});
 		}
 	}
-
-#if WITH_EDITOR
-	if (BlueprintCompiledHandle.IsValid())
-	{
-		if (UBlueprint* BlueprintAsset = Cast<UBlueprint>(ProjectileToSpawn->GetClass()->ClassGeneratedBy))
-		{
-			BlueprintAsset->OnCompiled().Remove(BlueprintCompiledHandle);
-			BlueprintCompiledHandle.Reset();
-		}
-	}
-#endif
 }
 
 void UGSExecution_SpawnProjectileOnHit::GatherPoolingRequirements_Implementation(int32 NumPlayers,
@@ -234,32 +213,3 @@ bool UGSExecution_SpawnProjectileOnHit::DoesProjectileMatchFilter(UGSProjectileS
 
 	return true;
 }
-
-#if WITH_EDITOR
-void UGSExecution_SpawnProjectileOnHit::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-{
-	Super::PostEditChangeProperty(PropertyChangedEvent);
-
-	if (PropertyChangedEvent.Property != nullptr)
-	{
-		const FName PropertyChanged = PropertyChangedEvent.Property->GetFName();
-		// Update bindings for projectile to spawn
-		if (PropertyChanged == GET_MEMBER_NAME_CHECKED(UGSExecution_SpawnProjectileOnHit, ProjectileToSpawn))
-		{
-			if (UBlueprint* BlueprintAsset = Cast<UBlueprint>(ProjectileToSpawn->GetClass()->ClassGeneratedBy))
-			{
-				if (BlueprintCompiledHandle.IsValid())
-				{
-					BlueprintAsset->OnCompiled().Remove(BlueprintCompiledHandle);
-					BlueprintCompiledHandle.Reset();
-				}
-
-				if (UGSShootingComponent* ShootingComponent = Cast<UGSShootingComponent>(GetOuter()))
-				{
-					BlueprintCompiledHandle = BlueprintAsset->OnCompiled().AddUObject(ShootingComponent, &UGSShootingComponent::OnEmitterOutputDataBlueprintChanged);	
-				}
-			}
-		}
-	}
-}
-#endif
